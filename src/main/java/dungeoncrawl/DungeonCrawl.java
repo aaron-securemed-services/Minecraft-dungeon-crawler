@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class DungeonCrawl implements ModInitializer {
     public static final String MOD_ID = "dungeoncrawl";
@@ -36,21 +37,27 @@ public class DungeonCrawl implements ModInitializer {
     public static final ResourceKey<Level> DUNGEON =
             ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath(MOD_ID, "dungeon"));
 
-    /** There is one dungeon and one party in it at a time. */
-    private static Run run;
+    /** Every run in progress. Each has its own strip of the dungeon dimension, so they never meet. */
+    private static final List<Run> runs = new ArrayList<>();
 
-    public static Run run() {
-        return run;
+    public static List<Run> runs() {
+        return runs;
+    }
+
+    /** The run this player is a member of, or null. */
+    public static Run runOf(UUID player) {
+        for (Run r : runs) if (r.isMember(player)) return r;
+        return null;
     }
 
     static void onRunEnded(Run ended) {
-        if (run == ended) run = null;
+        runs.remove(ended);
     }
 
     @Override
     public void onInitialize() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            run = null;
+            runs.clear();
             Store.load(server);
             if (server.getLevel(DUNGEON) == null) {
                 LOG.error("The dungeon dimension did not load. /crawl start will not work in this world.");
@@ -59,38 +66,44 @@ public class DungeonCrawl implements ModInitializer {
             if (System.getenv("DUNGEONCRAWL_SELFTEST") != null) SelfTest.begin(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            run = null;
+            runs.clear();
             Store.save();
         });
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> Store.save());
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (run != null) run.tick();
+            for (Run r : new ArrayList<>(runs)) r.tick();
             SelfTest.tick(server);
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (run == null) return;
-            if (entity instanceof ServerPlayer player) run.onPlayerDeath(player);
-            else if (entity.entityTags().contains(Floor.MOB_TAG)) run.onEntityDeath(entity, source);
+            if (entity instanceof ServerPlayer player) {
+                Run r = runOf(player.getUUID());
+                if (r != null) r.onPlayerDeath(player);
+            } else if (entity.entityTags().contains(Floor.MOB_TAG)) {
+                for (Run r : new ArrayList<>(runs)) if (r.onEntityDeath(entity, source)) break;
+            }
         });
 
         // The shopkeeper cannot be hurt, and party members cannot hurt each other.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (entity instanceof WanderingTrader && entity.entityTags().contains(Floor.MOB_TAG)) return false;
-            if (run == null || !(entity instanceof ServerPlayer victim)) return true;
+            if (!(entity instanceof ServerPlayer victim)) return true;
             if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return true;
-            return !(run.isMember(victim.getUUID()) && run.isMember(attacker.getUUID()));
+            Run r = runOf(victim.getUUID());
+            return r == null || !r.isMember(attacker.getUUID());
         });
 
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            if (run != null && run.isMember(newPlayer.getUUID())) run.onRespawn(newPlayer);
+            Run r = runOf(newPlayer.getUUID());
+            if (r != null) r.onRespawn(newPlayer);
             else Run.sendHome(newPlayer);
         });
 
         ServerPlayerEvents.JOIN.register(player -> {
-            if (run != null && run.isMember(player.getUUID())) {
-                run.onRejoin(player);
+            Run r = runOf(player.getUUID());
+            if (r != null) {
+                r.onRejoin(player);
             } else {
                 // Their run ended while they were offline or on the death screen.
                 Run.sendHome(player);
@@ -114,8 +127,17 @@ public class DungeonCrawl implements ModInitializer {
                 Commands.literal("crawl")
                         .executes(DungeonCrawl::help)
                         .then(Commands.literal("help").executes(DungeonCrawl::help))
-                        .then(Commands.literal("start").executes(DungeonCrawl::start))
-                        .then(Commands.literal("join").executes(DungeonCrawl::join))
+                        .then(Commands.literal("solo").executes(c -> start(c, true)))
+                        .then(Commands.literal("party").executes(c -> start(c, false)))
+                        .then(Commands.literal("start").executes(c -> start(c, false)))
+                        .then(Commands.literal("join")
+                                .executes(c -> join(c, null))
+                                .then(Commands.argument("player", StringArgumentType.word())
+                                        .suggests((c, b) -> {
+                                            for (Run r : runs) if (!r.solo) b.suggest(r.leaderName);
+                                            return b.buildFuture();
+                                        })
+                                        .executes(c -> join(c, StringArgumentType.getString(c, "player")))))
                         .then(Commands.literal("leave").executes(DungeonCrawl::leave))
                         .then(Commands.literal("stop").executes(DungeonCrawl::stop))
                         .then(Commands.literal("status").executes(DungeonCrawl::status))
@@ -146,11 +168,12 @@ public class DungeonCrawl implements ModInitializer {
         CommandSourceStack src = ctx.getSource();
         src.sendSuccess(() -> text("Dungeon Crawl", ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), false);
         String[][] lines = {
-                {"/crawl start", "take everyone online into the dungeon"},
-                {"/crawl join", "join a crawl that is already running"},
+                {"/crawl solo", "enter the dungeon alone (" + Run.SOLO_LIVES + " lives, no revives)"},
+                {"/crawl party", "take everyone who is not already crawling in with you"},
+                {"/crawl join [player]", "join a party crawl that is already running"},
                 {"/crawl leave", "walk out and go back where you were"},
-                {"/crawl stop", "end the crawl for everyone (leader or operator)"},
-                {"/crawl status", "floor, timer and party"},
+                {"/crawl stop", "end your crawl for everyone in it (leader or operator)"},
+                {"/crawl status", "every crawl in progress"},
                 {"/crawl stats", "your level, kills and achievements"},
         };
         for (String[] l : lines) {
@@ -160,67 +183,93 @@ public class DungeonCrawl implements ModInitializer {
         return 1;
     }
 
-    private static int start(CommandContext<CommandSourceStack> ctx) {
+    private static int start(CommandContext<CommandSourceStack> ctx, boolean solo) {
         CommandSourceStack src = ctx.getSource();
         MinecraftServer server = src.getServer();
         ServerPlayer leader = src.getPlayer();
         if (leader == null) return fail(ctx, "Only a player can start a crawl.");
-        if (run != null) return fail(ctx, "A crawl is already running. Use /crawl join to get in, or /crawl stop to end it.");
+        if (runOf(leader.getUUID()) != null) return fail(ctx, "You are already in a crawl. Use /crawl leave first.");
         ServerLevel dungeon = server.getLevel(DUNGEON);
         if (dungeon == null) return fail(ctx, "The dungeon dimension is missing. Restart the world with the mod installed.");
         if (dungeon.getDifficulty() == Difficulty.PEACEFUL) {
             return fail(ctx, "The dungeon needs monsters. Set the difficulty to Easy or higher first (/difficulty easy).");
         }
+        if (!leader.isAlive() || leader.isSpectator()) return fail(ctx, "You need to be alive and not spectating to start a crawl.");
         List<ServerPlayer> party = new ArrayList<>();
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p.isAlive() && !p.isSpectator()) party.add(p);
+        party.add(leader);
+        if (!solo) {
+            // Everyone who is free comes along; players in another crawl are left alone.
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (p != leader && p.isAlive() && !p.isSpectator() && runOf(p.getUUID()) == null) party.add(p);
+            }
         }
-        if (!party.contains(leader)) return fail(ctx, "You need to be alive and not spectating to start a crawl.");
-        run = new Run(server, dungeon, leader);
+        Run run = new Run(server, dungeon, leader, solo);
+        runs.add(run);
         run.start(party);
         return party.size();
     }
 
-    private static int join(CommandContext<CommandSourceStack> ctx) {
+    private static int join(CommandContext<CommandSourceStack> ctx, String leaderName) {
         ServerPlayer player = ctx.getSource().getPlayer();
         if (player == null) return fail(ctx, "Only a player can join a crawl.");
-        if (run == null) return fail(ctx, "No crawl is running. Use /crawl start.");
-        if (run.isMember(player.getUUID())) return fail(ctx, "You are already in the crawl.");
+        if (runOf(player.getUUID()) != null) return fail(ctx, "You are already in a crawl.");
         if (!player.isAlive() || player.isSpectator()) return fail(ctx, "You need to be alive and not spectating to join.");
-        run.join(player);
+        List<Run> open = new ArrayList<>();
+        for (Run r : runs) {
+            if (!r.solo && (leaderName == null || r.leaderName.equalsIgnoreCase(leaderName))) open.add(r);
+        }
+        if (open.isEmpty()) {
+            return fail(ctx, leaderName == null
+                    ? "There is no party crawl to join. Use /crawl party to start one, or /crawl solo to go alone."
+                    : leaderName + " is not leading a party crawl. Solo crawls cannot be joined.");
+        }
+        if (open.size() > 1) return fail(ctx, "More than one party is crawling. Use /crawl join <leader name>.");
+        open.get(0).join(player);
         return 1;
     }
 
     private static int leave(CommandContext<CommandSourceStack> ctx) {
         ServerPlayer player = ctx.getSource().getPlayer();
-        if (player == null || run == null || !run.isMember(player.getUUID())) return fail(ctx, "You are not in a crawl.");
+        Run run = player == null ? null : runOf(player.getUUID());
+        if (run == null) return fail(ctx, "You are not in a crawl.");
         run.leave(player);
         return 1;
     }
 
     private static int stop(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack src = ctx.getSource();
-        if (run == null) return fail(ctx, "No crawl is running.");
         ServerPlayer player = src.getPlayer();
-        boolean leader = player != null && player.getUUID().equals(run.leader);
-        if (!leader && !Commands.LEVEL_GAMEMASTERS.check(src.permissions())) {
-            return fail(ctx, "Only the player who started the crawl, or an operator, can stop it.");
+        boolean operator = Commands.LEVEL_GAMEMASTERS.check(src.permissions());
+        Run mine = player == null ? null : runOf(player.getUUID());
+        if (mine != null) {
+            if (!operator && !player.getUUID().equals(mine.leader)) {
+                return fail(ctx, "Only the player who started the crawl, or an operator, can stop it. Use /crawl leave to go on your own.");
+            }
+            mine.end("Stopped");
+            src.sendSuccess(() -> text("The crawl has been stopped.", ChatFormatting.GRAY), true);
+            return 1;
         }
-        run.end("Stopped");
-        src.sendSuccess(() -> text("The crawl has been stopped.", ChatFormatting.GRAY), true);
-        return 1;
+        if (runs.isEmpty()) return fail(ctx, "No crawl is running.");
+        if (!operator) return fail(ctx, "You are not in a crawl.");
+        // An operator outside the dungeon shuts everything down.
+        int stopped = runs.size();
+        for (Run r : new ArrayList<>(runs)) r.end("Stopped");
+        src.sendSuccess(() -> text("Stopped " + stopped + (stopped == 1 ? " crawl." : " crawls."), ChatFormatting.GRAY), true);
+        return stopped;
     }
 
     private static int status(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack src = ctx.getSource();
-        if (run == null) return fail(ctx, "No crawl is running. Use /crawl start.");
-        Run r = run;
-        src.sendSuccess(() -> text("Crawl in progress — deepest floor " + r.deepest + " of " + Run.FINAL_FLOOR, ChatFormatting.LIGHT_PURPLE), false);
-        for (Run.Member m : r.members.values()) {
-            String state = r.online(m) == null ? "offline" : m.ghost ? "ghost" : m.lives + (m.lives == 1 ? " life" : " lives");
-            src.sendSuccess(() -> text("  " + m.name + " — floor " + m.floor + ", " + state + ", " + m.kills + " kills", ChatFormatting.GRAY), false);
+        if (runs.isEmpty()) return fail(ctx, "No crawl is running. Use /crawl solo or /crawl party.");
+        for (Run r : new ArrayList<>(runs)) {
+            src.sendSuccess(() -> text((r.solo ? "Solo crawl — " : "Party crawl led by ") + r.leaderName + (r.solo ? "" : " —")
+                    + " deepest floor " + r.deepest + " of " + Run.FINAL_FLOOR, ChatFormatting.LIGHT_PURPLE), false);
+            for (Run.Member m : r.members.values()) {
+                String state = r.online(m) == null ? "offline" : m.ghost ? "ghost" : m.lives + (m.lives == 1 ? " life" : " lives");
+                src.sendSuccess(() -> text("  " + m.name + " — floor " + m.floor + ", " + state + ", " + m.kills + " kills", ChatFormatting.GRAY), false);
+            }
         }
-        return 1;
+        return runs.size();
     }
 
     private static int stats(CommandContext<CommandSourceStack> ctx) {
@@ -252,7 +301,8 @@ public class DungeonCrawl implements ModInitializer {
     /** Operator shortcut for testing: jump straight to the next floor. */
     private static int skip(CommandContext<CommandSourceStack> ctx) {
         ServerPlayer player = ctx.getSource().getPlayer();
-        if (player == null || run == null || !run.isMember(player.getUUID())) return fail(ctx, "You are not in a crawl.");
+        Run run = player == null ? null : runOf(player.getUUID());
+        if (run == null) return fail(ctx, "You are not in a crawl.");
         run.skipFloor(player);
         return 1;
     }

@@ -23,8 +23,8 @@ import java.util.UUID;
 
 /**
  * Developer-only end-to-end test. When the server is started with the environment variable
- * DUNGEONCRAWL_SELFTEST set, a fake player plays through all ten floors, then a party wipe and a
- * /crawl leave, logging "SELFTEST ..." lines and shutting the server down with a PASS or FAIL result.
+ * DUNGEONCRAWL_SELFTEST set, a fake player plays through all ten floors, then solo, side-by-side and
+ * party scenarios with a second fake player, logging "SELFTEST ..." lines and shutting the server down with a PASS or FAIL result.
  * It does nothing in normal play.
  */
 final class SelfTest {
@@ -32,34 +32,54 @@ final class SelfTest {
     private static int wait;
     private static int failures;
     private static UUID id;
+    private static UUID buddyId;
+    private static final java.util.List<UUID> fakes = new ArrayList<>();
     private static MinecraftServer server;
 
     static int begin(MinecraftServer s) {
         server = s;
         failures = 0;
+        fakes.clear();
         try {
-            GameProfile profile = new GameProfile(UUID.randomUUID(), "Tester");
-            id = profile.id();
-            ServerPlayer player = new ServerPlayer(s, s.overworld(), profile, ClientInformation.createDefault());
-            Connection conn = new Connection(PacketFlow.SERVERBOUND);
-            Field f = Connection.class.getDeclaredField("channel");
-            f.setAccessible(true);
-            f.set(conn, new EmbeddedChannel());
-            s.getPlayerList().placeNewPlayer(conn, player, CommonListenerCookie.createInitial(profile, false));
-            player.setGameMode(GameType.SURVIVAL);
+            id = spawnFake("Tester");
         } catch (Throwable t) {
             log("FAIL creating fake player: " + t);
             t.printStackTrace();
             return 0;
         }
-        step(2, () -> cmd("crawl start"));
+        step(2, () -> cmd("crawl party"));
         step(5, () -> {
-            check(DungeonCrawl.run() != null, "run started");
+            check(run() != null && !run().solo && run().maxLives == Run.PARTY_LIVES, "party run started");
             check(p().level().dimension().equals(DungeonCrawl.DUNGEON), "player in dungeon dim");
             check(p().gameMode() == GameType.ADVENTURE, "adventure mode");
             planFloor(1);
         });
         return 1;
+    }
+
+    private static UUID spawnFake(String name) throws ReflectiveOperationException {
+        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, ClientInformation.createDefault());
+        Connection conn = new Connection(PacketFlow.SERVERBOUND);
+        Field f = Connection.class.getDeclaredField("channel");
+        f.setAccessible(true);
+        f.set(conn, new EmbeddedChannel());
+        server.getPlayerList().placeNewPlayer(conn, player, CommonListenerCookie.createInitial(profile, false));
+        player.setGameMode(GameType.SURVIVAL);
+        fakes.add(profile.id());
+        return profile.id();
+    }
+
+    private static Run run() {
+        return DungeonCrawl.runOf(id);
+    }
+
+    private static ServerPlayer buddy() {
+        return server.getPlayerList().getPlayer(buddyId);
+    }
+
+    private static void buddyCmd(String c) {
+        server.getCommands().performPrefixedCommand(buddy().createCommandSourceStack(), c);
     }
 
     private static ServerPlayer p() {
@@ -85,7 +105,7 @@ final class SelfTest {
     }
 
     private static Floor floor() {
-        Run run = DungeonCrawl.run();
+        Run run = run();
         return run.floors.get(run.members.get(id).floor);
     }
 
@@ -104,7 +124,7 @@ final class SelfTest {
                 p().hurtServer(f.level, p().damageSources().genericKill(), Float.MAX_VALUE);
                 step(3, () -> {
                     check(!p().isAlive(), "player died");
-                    check(DungeonCrawl.run().members.get(id).lives == Run.MAX_LIVES - 1, "lost a life");
+                    check(run().members.get(id).lives == run().maxLives - 1, "lost a life");
                     p().connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
                 });
                 step(5, () -> {
@@ -174,27 +194,29 @@ final class SelfTest {
         });
         step(8, () -> {
             if (n >= Run.FINAL_FLOOR) {
-                check(DungeonCrawl.run() == null, "run ended in victory");
+                check(run() == null, "run ended in victory");
                 check(!p().level().dimension().equals(DungeonCrawl.DUNGEON), "sent home after victory");
                 check(p().gameMode() == GameType.SURVIVAL, "gamemode restored");
                 check(!Store.get(id).inDungeon, "inDungeon cleared");
                 check(Store.get(id).wins == 1, "win recorded; level=" + Store.get(id).level + " ach=" + Store.get(id).achievements.size());
                 wipeTest();
             } else {
-                check(DungeonCrawl.run() != null && DungeonCrawl.run().members.get(id).floor == n + 1, "descended to floor " + (n + 1));
+                check(run() != null && run().members.get(id).floor == n + 1, "descended to floor " + (n + 1));
                 planFloor(n + 1);
             }
         });
     }
 
     private static void wipeTest() {
-        step(5, () -> cmd("crawl start"));
+        // Solo run, wiped out by a collapse.
+        step(5, () -> cmd("crawl solo"));
         step(5, () -> {
-            check(DungeonCrawl.run() != null, "second run started");
+            check(run() != null && run().solo, "solo run started");
+            check(run().members.get(id).lives == Run.SOLO_LIVES, "solo crawler has " + Run.SOLO_LIVES + " lives");
             floor().ticksLeft = 30;
         });
         step(60, () -> {
-            check(DungeonCrawl.run() == null, "run ended after collapse");
+            check(run() == null, "solo run ended after collapse");
             check(!p().isAlive(), "player killed by collapse");
             p().connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
         });
@@ -202,14 +224,57 @@ final class SelfTest {
             check(p().isAlive() && !p().level().dimension().equals(DungeonCrawl.DUNGEON), "respawned outside dungeon");
             check(p().gameMode() == GameType.SURVIVAL, "gamemode restored after wipe");
             check(!Store.get(id).inDungeon, "inDungeon cleared after wipe");
-            cmd("crawl start");
+            // Two solo crawlers at the same time, in separate dungeons.
+            try {
+                buddyId = spawnFake("Buddy");
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+            cmd("crawl solo");
         });
-        step(5, () -> cmd("crawl leave"));
+        step(5, () -> buddyCmd("crawl join"));
         step(3, () -> {
-            check(!p().level().dimension().equals(DungeonCrawl.DUNGEON) && p().gameMode() == GameType.SURVIVAL, "leave returns player");
+            check(DungeonCrawl.runOf(buddyId) == null, "a solo run cannot be joined");
+            buddyCmd("crawl solo");
         });
-        step(25, () -> {
-            check(DungeonCrawl.run() == null, "run ends when nobody is left");
+        step(8, () -> {
+            Run mine = run(), theirs = DungeonCrawl.runOf(buddyId);
+            check(mine != null && theirs != null && mine != theirs && DungeonCrawl.runs().size() == 2, "two solo runs side by side");
+            check(mine.index != theirs.index, "separate dungeon strips");
+            check(p().level() == buddy().level() && p().blockPosition().distSqr(buddy().blockPosition()) > 500 * 500, "crawlers are far apart");
+            Floor f = mine.floors.get(1);
+            check(f.roomAt(buddy().blockPosition()) == null, "buddy is not on my floor");
+            cmd("crawl leave");
+            buddyCmd("crawl leave");
+        });
+        step(30, () -> {
+            check(DungeonCrawl.runs().isEmpty(), "both solo runs ended when their crawlers left");
+            check(!p().level().dimension().equals(DungeonCrawl.DUNGEON) && p().gameMode() == GameType.SURVIVAL, "leave returns player");
+            check(!buddy().level().dimension().equals(DungeonCrawl.DUNGEON) && buddy().gameMode() == GameType.SURVIVAL, "leave returns buddy");
+            // A party picks up everyone who is free.
+            cmd("crawl party");
+        });
+        step(8, () -> {
+            Run r = run();
+            check(r != null && !r.solo && r.members.size() == 2 && r == DungeonCrawl.runOf(buddyId), "party run has both players");
+            check(r.members.get(buddyId).lives == Run.PARTY_LIVES, "party lives");
+            buddyCmd("crawl leave");
+        });
+        step(5, () -> {
+            check(run() != null && run().members.size() == 1, "party carries on after one leaves");
+            buddyCmd("crawl join Tester");
+        });
+        step(8, () -> {
+            check(run() != null && run().isMember(buddyId), "buddy rejoined the party by leader name");
+            buddyCmd("crawl stop");
+        });
+        step(3, () -> {
+            check(run() != null, "a non-leader cannot stop the party");
+            cmd("crawl stop");
+        });
+        step(5, () -> {
+            check(DungeonCrawl.runs().isEmpty(), "leader stopped the party");
+            check(!buddy().level().dimension().equals(DungeonCrawl.DUNGEON), "buddy sent home by stop");
             log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
             server.halt(false);
         });
@@ -225,8 +290,9 @@ final class SelfTest {
         if (steps.isEmpty()) return;
         // A real client confirms every teleport; the fake one has to do it by hand.
         try {
-            ServerPlayer fake = p();
-            if (fake != null) {
+            for (UUID fakeId : fakes) {
+                ServerPlayer fake = server.getPlayerList().getPlayer(fakeId);
+                if (fake == null) continue;
                 Field pos = fake.connection.getClass().getDeclaredField("awaitingPositionFromClient");
                 Field tid = fake.connection.getClass().getDeclaredField("awaitingTeleport");
                 pos.setAccessible(true);

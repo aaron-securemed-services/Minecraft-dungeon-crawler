@@ -27,13 +27,16 @@ import java.util.UUID;
 /** One trip into the dungeon by one party, from the first floor to victory or a full wipe. */
 public final class Run {
     public static final int FINAL_FLOOR = 10;
-    public static final int MAX_LIVES = 3;
+    /** Lives in a party run, where friends can carry a ghost to the next floor. */
+    public static final int PARTY_LIVES = 3;
+    /** Solo crawlers get more lives, because nobody can revive them. */
+    public static final int SOLO_LIVES = 5;
     private static final Identifier LEVEL_BONUS = Identifier.fromNamespaceAndPath(DungeonCrawl.MOD_ID, "level_bonus");
 
     public static final class Member {
         final UUID id;
         final String name;
-        int lives = MAX_LIVES;
+        int lives;
         boolean ghost;
         int floor = 1;
         int kills;
@@ -48,6 +51,10 @@ public final class Run {
     public final ServerLevel level;
     public final int index;
     public final UUID leader;
+    public final String leaderName;
+    /** A solo run is closed to other players and ends the moment its crawler runs out of lives. */
+    public final boolean solo;
+    public final int maxLives;
     public final Map<UUID, Member> members = new LinkedHashMap<>();
     final Map<Integer, Floor> floors = new TreeMap<>();
     private final List<Runnable> nextTick = new ArrayList<>();
@@ -55,11 +62,14 @@ public final class Run {
     public boolean over;
     private int age;
 
-    public Run(MinecraftServer server, ServerLevel level, ServerPlayer leader) {
+    public Run(MinecraftServer server, ServerLevel level, ServerPlayer leader, boolean solo) {
         this.server = server;
         this.level = level;
         this.index = Store.nextRunIndex();
         this.leader = leader.getUUID();
+        this.leaderName = leader.getScoreboardName();
+        this.solo = solo;
+        this.maxLives = solo ? SOLO_LIVES : PARTY_LIVES;
     }
 
     // ---------------------------------------------------------------- who is where
@@ -128,7 +138,10 @@ public final class Run {
         Announcer.say(players, String.format(Announcer.pick(Announcer.RUN_START), FINAL_FLOOR));
         Announcer.say(players, Announcer.pick(Announcer.FLOOR_START));
         for (ServerPlayer p : players) {
-            Announcer.info(p, "You have " + MAX_LIVES + " lives. Emeralds are coins; spend them at the Quartermaster in safe rooms.");
+            Announcer.info(p, solo
+                    ? "Solo crawl: you have " + maxLives + " lives and nobody to revive you. Lose them all and the run is over."
+                    : "Party crawl: you each have " + maxLives + " lives. Ghosts are revived when the party reaches the next floor.");
+            Announcer.info(p, "Emeralds are coins; spend them at the Quartermaster in safe rooms.");
             Announcer.info(p, "Kill the floor guardian, then stand on the glowing stairwell before the floor collapses.");
         }
     }
@@ -140,7 +153,9 @@ public final class Run {
     }
 
     private void enroll(ServerPlayer player) {
-        members.put(player.getUUID(), new Member(player));
+        Member member = new Member(player);
+        member.lives = maxLives;
+        members.put(player.getUUID(), member);
         Store.PlayerData data = Store.get(player.getUUID());
         if (!data.inDungeon) {
             data.inDungeon = true;
@@ -227,7 +242,7 @@ public final class Run {
             boolean anyAlive = false;
             for (Member m : members.values()) if (!m.ghost && online(m) != null) anyAlive = true;
             if (!anyAlive) {
-                Announcer.say(online, Announcer.pick(Announcer.DEFEAT));
+                Announcer.say(online, Announcer.pick(solo ? Announcer.SOLO_DEFEAT : Announcer.DEFEAT));
                 end("Defeat on floor " + deepest);
             }
         }
@@ -312,7 +327,7 @@ public final class Run {
                 } else {
                     m.floor = floor.number;
                 }
-            } else if (m.lives < MAX_LIVES) {
+            } else if (m.lives < maxLives) {
                 m.lives++;
             }
         }

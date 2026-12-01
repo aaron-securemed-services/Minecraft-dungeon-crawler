@@ -53,6 +53,9 @@ public final class Announcer {
     public static final List<String> DEFEAT = List.of(
             "The whole party is dead. Run over. I'd say you'll do better next time, but I have seen the footage.",
             "Everyone is dead. That concludes today's crawl. Please collect your dignity on the way out.");
+    public static final List<String> SOLO_DEFEAT = List.of(
+            "Out of lives, and nobody down here to carry you. Run over. It was brave. Not smart, but brave.",
+            "That was your last life. Solo crawlers do not get ghosts; they get a short obituary. This was it.");
     public static final List<String> VICTORY = List.of(
             "You... actually finished. All %d floors. I had a speech prepared for this and I have lost it. Congratulations, crawlers.");
     public static final List<String> REVIVED = List.of(
