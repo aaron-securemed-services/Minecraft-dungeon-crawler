@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "dungeoncrawl",
+  "version": "${version}",
+  "name": "Dungeon Crawl",
+  "description": "A timed, multi-floor co-op dungeon crawl with a snarky announcer, loot boxes and achievements. Server-side: friends can join with unmodded clients.",
+  "authors": ["Dungeon Crawl contributors"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dungeoncrawl.DungeonCrawl"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
