@@ -1,0 +1,677 @@
+package dungeoncrawl;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** One level of the dungeon: a grid of rooms joined by corridors, a countdown, and a guardian on the stairs. */
+public final class Floor {
+    /** Distance between the corners of neighbouring rooms. */
+    static final int CELL = 24;
+    /** Outer width of a room, walls included. */
+    static final int ROOM = 17;
+    static final int MID = ROOM / 2;
+    /** Y of the floor blocks; players stand one above. */
+    static final int BASE_Y = 64;
+    /** Clear height inside a room and inside a corridor. */
+    static final int ROOM_HEIGHT = 6;
+    static final int HALL_HEIGHT = 3;
+    public static final String MOB_TAG = "dungeoncrawl_mob";
+
+    public enum RoomType { START, SAFE, MONSTER, TREASURE, BOSS }
+
+    public final class Room {
+        final int cx, cz;
+        final BlockPos min;
+        RoomType type = RoomType.MONSTER;
+        boolean activated;
+        boolean cleared;
+        final Set<UUID> mobs = new HashSet<>();
+
+        Room(int cx, int cz) {
+            this.cx = cx;
+            this.cz = cz;
+            this.min = origin.offset(cx * CELL, 0, cz * CELL);
+        }
+
+        BlockPos center() {
+            return min.offset(MID, 1, MID);
+        }
+
+        boolean isHaven() {
+            return type == RoomType.START || type == RoomType.SAFE;
+        }
+
+        boolean isCombat() {
+            return !isHaven();
+        }
+    }
+
+    public final Run run;
+    public final int number;
+    public final Theme theme;
+    final ServerLevel level;
+    final BlockPos origin;
+    final int grid;
+    final Room[][] rooms;
+    private final boolean[][] east;
+    private final boolean[][] south;
+    Room start;
+    Room bossRoom;
+
+    public final int totalTicks;
+    public int ticksLeft;
+    public boolean closed;
+    public boolean stairsOpen;
+    private int age;
+
+    private final ServerBossEvent timerBar;
+    private ServerBossEvent bossBar;
+    private UUID bossId;
+    final Map<UUID, Room> mobRooms = new HashMap<>();
+    final List<UUID> traders = new ArrayList<>();
+    private final RandomSource rng;
+
+    public Floor(Run run, int number) {
+        this.run = run;
+        this.number = number;
+        this.theme = Theme.forFloor(number);
+        this.level = run.level;
+        this.rng = RandomSource.create();
+        this.grid = Math.min(3 + (number - 1) / 2, 6);
+        this.origin = new BlockPos(number * 1024, BASE_Y, run.index * 1024);
+        this.rooms = new Room[grid][grid];
+        this.east = new boolean[grid][grid];
+        this.south = new boolean[grid][grid];
+        for (int x = 0; x < grid; x++) for (int z = 0; z < grid; z++) rooms[x][z] = new Room(x, z);
+
+        layout();
+        build();
+
+        // Bigger floors get more time: 5 minutes plus 75 seconds a room.
+        this.totalTicks = (5 * 60 + grid * grid * 75) * 20;
+        this.ticksLeft = totalTicks;
+        this.timerBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("Floor " + number),
+                BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
+    }
+
+    // ---------------------------------------------------------------- layout
+
+    private void layout() {
+        // Depth-first maze so every room is reachable, then a few extra doors so it is not a pure tree.
+        boolean[][] seen = new boolean[grid][grid];
+        ArrayDeque<int[]> stack = new ArrayDeque<>();
+        int sx = rng.nextInt(grid), sz = rng.nextInt(grid);
+        seen[sx][sz] = true;
+        stack.push(new int[]{sx, sz});
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!stack.isEmpty()) {
+            int[] cur = stack.peek();
+            List<int[]> options = new ArrayList<>();
+            for (int[] d : dirs) {
+                int nx = cur[0] + d[0], nz = cur[1] + d[1];
+                if (nx >= 0 && nz >= 0 && nx < grid && nz < grid && !seen[nx][nz]) options.add(new int[]{nx, nz});
+            }
+            if (options.isEmpty()) {
+                stack.pop();
+                continue;
+            }
+            int[] next = options.get(rng.nextInt(options.size()));
+            connect(cur[0], cur[1], next[0], next[1]);
+            seen[next[0]][next[1]] = true;
+            stack.push(next);
+        }
+        for (int x = 0; x < grid; x++) {
+            for (int z = 0; z < grid; z++) {
+                if (x + 1 < grid && !east[x][z] && rng.nextInt(5) == 0) east[x][z] = true;
+                if (z + 1 < grid && !south[x][z] && rng.nextInt(5) == 0) south[x][z] = true;
+            }
+        }
+
+        // The guardian sits as far from the entrance as the maze allows.
+        int[][] dist = distancesFrom(sx, sz);
+        start = rooms[sx][sz];
+        start.type = RoomType.START;
+        Room far = start;
+        int max = 0;
+        for (int x = 0; x < grid; x++) {
+            for (int z = 0; z < grid; z++) {
+                if (dist[x][z] > max) {
+                    max = dist[x][z];
+                    far = rooms[x][z];
+                }
+            }
+        }
+        bossRoom = far;
+        bossRoom.type = RoomType.BOSS;
+
+        List<Room> rest = new ArrayList<>();
+        for (Room[] row : rooms) for (Room r : row) if (r.type == RoomType.MONSTER) rest.add(r);
+        Collections.shuffle(rest, new java.util.Random(rng.nextLong()));
+        int i = 0;
+        if (rest.size() >= 10) {
+            // One mid-floor rest stop on the larger floors.
+            Room best = rest.get(0);
+            for (Room r : rest) {
+                if (Math.abs(dist[r.cx][r.cz] - max / 2) < Math.abs(dist[best.cx][best.cz] - max / 2)) best = r;
+            }
+            best.type = RoomType.SAFE;
+            rest.remove(best);
+        }
+        int treasures = Math.max(1, rest.size() / 5);
+        for (; i < treasures && i < rest.size(); i++) rest.get(i).type = RoomType.TREASURE;
+    }
+
+    private void connect(int ax, int az, int bx, int bz) {
+        if (bx == ax + 1) east[ax][az] = true;
+        else if (bx == ax - 1) east[bx][bz] = true;
+        else if (bz == az + 1) south[ax][az] = true;
+        else south[bx][bz] = true;
+    }
+
+    private int[][] distancesFrom(int sx, int sz) {
+        int[][] dist = new int[grid][grid];
+        for (int[] row : dist) java.util.Arrays.fill(row, -1);
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        dist[sx][sz] = 0;
+        queue.add(new int[]{sx, sz});
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            int x = c[0], z = c[1];
+            if (x + 1 < grid && east[x][z]) visit(dist, queue, x + 1, z, dist[x][z]);
+            if (x > 0 && east[x - 1][z]) visit(dist, queue, x - 1, z, dist[x][z]);
+            if (z + 1 < grid && south[x][z]) visit(dist, queue, x, z + 1, dist[x][z]);
+            if (z > 0 && south[x][z - 1]) visit(dist, queue, x, z - 1, dist[x][z]);
+        }
+        return dist;
+    }
+
+    private static void visit(int[][] dist, ArrayDeque<int[]> queue, int x, int z, int from) {
+        if (dist[x][z] >= 0) return;
+        dist[x][z] = from + 1;
+        queue.add(new int[]{x, z});
+    }
+
+    // ---------------------------------------------------------------- building
+
+    private void set(BlockPos.MutableBlockPos pos, int x, int y, int z, BlockState state) {
+        level.setBlock(pos.set(x, y, z), state, Block.UPDATE_CLIENTS);
+    }
+
+    private BlockState wall() {
+        return theme.walls.get(rng.nextInt(theme.walls.size())).defaultBlockState();
+    }
+
+    private BlockState ground(Room room) {
+        if (room != null && room.isHaven()) return Blocks.SMOOTH_QUARTZ.defaultBlockState();
+        return theme.floors.get(rng.nextInt(theme.floors.size())).defaultBlockState();
+    }
+
+    private void build() {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState light = theme.light.defaultBlockState();
+        int top = BASE_Y + ROOM_HEIGHT + 1;
+
+        for (Room[] row : rooms) {
+            for (Room room : row) {
+                int ox = room.min.getX(), oz = room.min.getZ();
+                for (int x = 0; x < ROOM; x++) {
+                    for (int z = 0; z < ROOM; z++) {
+                        boolean edge = x == 0 || z == 0 || x == ROOM - 1 || z == ROOM - 1;
+                        set(pos, ox + x, BASE_Y, oz + z, ground(room));
+                        set(pos, ox + x, top, oz + z, wall());
+                        for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + x, y, oz + z, edge ? wall() : air);
+                    }
+                }
+                for (int[] c : new int[][]{{4, 4}, {4, 12}, {12, 4}, {12, 12}, {8, 8}}) {
+                    set(pos, ox + c[0], top, oz + c[1], light);
+                }
+                for (int[] c : new int[][]{{1, 1}, {1, 15}, {15, 1}, {15, 15}}) {
+                    set(pos, ox + c[0], BASE_Y, oz + c[1], light);
+                }
+                if (room.isHaven()) {
+                    BlockState beacon = Blocks.SEA_LANTERN.defaultBlockState();
+                    for (int[] c : new int[][]{{8, 2}, {8, 14}, {2, 8}, {14, 8}}) set(pos, ox + c[0], BASE_Y, oz + c[1], beacon);
+                } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
+                    BlockState pillar = theme.pillar.defaultBlockState();
+                    for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {
+                        if (rng.nextInt(3) == 0) continue;
+                        for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + c[0], y, oz + c[1], pillar);
+                    }
+                } else if (room.type == RoomType.BOSS) {
+                    setStairs(false);
+                }
+            }
+        }
+
+        int hallTop = BASE_Y + HALL_HEIGHT + 1;
+        for (int cx = 0; cx < grid; cx++) {
+            for (int cz = 0; cz < grid; cz++) {
+                BlockPos min = rooms[cx][cz].min;
+                if (east[cx][cz]) {
+                    for (int x = ROOM - 1; x <= CELL; x++) {
+                        boolean doorway = x == ROOM - 1 || x == CELL;
+                        for (int w = -2; w <= 2; w++) {
+                            int wx = min.getX() + x, wz = min.getZ() + MID + w;
+                            boolean side = Math.abs(w) == 2;
+                            if (doorway && side) continue;
+                            if (!doorway) {
+                                set(pos, wx, BASE_Y, wz, ground(null));
+                                set(pos, wx, hallTop, wz, x == (ROOM + CELL) / 2 && w == 0 ? light : wall());
+                            }
+                            for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
+                        }
+                    }
+                }
+                if (south[cx][cz]) {
+                    for (int z = ROOM - 1; z <= CELL; z++) {
+                        boolean doorway = z == ROOM - 1 || z == CELL;
+                        for (int w = -2; w <= 2; w++) {
+                            int wx = min.getX() + MID + w, wz = min.getZ() + z;
+                            boolean side = Math.abs(w) == 2;
+                            if (doorway && side) continue;
+                            if (!doorway) {
+                                set(pos, wx, BASE_Y, wz, ground(null));
+                                set(pos, wx, hallTop, wz, z == (ROOM + CELL) / 2 && w == 0 ? light : wall());
+                            }
+                            for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The stairwell is a 3x3 pad in the middle of the guardian's room. */
+    private void setStairs(boolean open) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState state = (open ? Blocks.SEA_LANTERN : Blocks.CRYING_OBSIDIAN).defaultBlockState();
+        BlockPos c = bossRoom.center();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) set(pos, c.getX() + dx, BASE_Y, c.getZ() + dz, state);
+        }
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    /** The room whose interior contains this position, or null in corridors and outside the floor. */
+    public Room roomAt(BlockPos p) {
+        int rx = p.getX() - origin.getX(), rz = p.getZ() - origin.getZ();
+        int cx = Math.floorDiv(rx, CELL), cz = Math.floorDiv(rz, CELL);
+        if (cx < 0 || cz < 0 || cx >= grid || cz >= grid) return null;
+        int lx = rx - cx * CELL, lz = rz - cz * CELL;
+        if (lx < 1 || lz < 1 || lx > ROOM - 2 || lz > ROOM - 2) return null;
+        return rooms[cx][cz];
+    }
+
+    public int combatRooms() {
+        int n = 0;
+        for (Room[] row : rooms) for (Room r : row) if (r.isCombat()) n++;
+        return n;
+    }
+
+    public int clearedRooms() {
+        int n = 0;
+        for (Room[] row : rooms) for (Room r : row) if (r.isCombat() && r.cleared) n++;
+        return n;
+    }
+
+    public int roomCount() {
+        return grid * grid;
+    }
+
+    /** One letter per room, row by row: S start, R rest stop, M monsters, T treasure, B boss. */
+    public String describe() {
+        StringBuilder sb = new StringBuilder();
+        for (int z = 0; z < grid; z++) {
+            for (int x = 0; x < grid; x++) {
+                RoomType t = rooms[x][z].type;
+                sb.append(t == RoomType.SAFE ? 'R' : t.name().charAt(0));
+            }
+            sb.append(' ');
+        }
+        return sb.toString().trim();
+    }
+
+    // ---------------------------------------------------------------- ticking
+
+    public void tick() {
+        if (closed) return;
+        age++;
+        ticksLeft--;
+        List<ServerPlayer> here = run.playersOnFloor(number, false);
+
+        if (age % 5 == 0) {
+            for (ServerPlayer player : run.playersOnFloor(number, true)) {
+                Room room = roomAt(player.blockPosition());
+                if (room == null) continue;
+                if (!room.activated && ready(room)) activate(room, player);
+                if (room.isHaven() && age % 40 == 0) {
+                    player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, true, false, true));
+                }
+                if (room == bossRoom && stairsOpen && onStairs(player)) {
+                    run.descend(player, this);
+                    if (closed) return;
+                }
+            }
+        }
+
+        if (age % 10 == 0) {
+            evictFromHavens();
+            if (bossBar != null) {
+                Mob boss = loaded(bossId);
+                if (boss != null) bossBar.setProgress(Math.max(0f, Math.min(1f, boss.getHealth() / boss.getMaxHealth())));
+                syncBar(bossBar, here);
+            }
+            if (stairsOpen) {
+                BlockPos c = bossRoom.center();
+                level.sendParticles(ParticleTypes.END_ROD, c.getX() + 0.5, c.getY() + 0.6, c.getZ() + 0.5, 6, 0.9, 0.5, 0.9, 0.01);
+            }
+        }
+
+        if (age % 20 == 0) {
+            int seconds = Math.max(0, ticksLeft / 20);
+            float progress = Math.max(0f, Math.min(1f, ticksLeft / (float) totalTicks));
+            timerBar.setProgress(progress);
+            timerBar.setColor(seconds <= 60 ? BossEvent.BossBarColor.RED : progress < 0.35f ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.GREEN);
+            timerBar.setName(Component.literal("Floor " + number + " · " + theme.title + " — collapse in " + clock(seconds))
+                    .withColor(theme.color));
+            syncBar(timerBar, here);
+
+            if (seconds == 300 || seconds == 60 || seconds == 30) {
+                Announcer.say(here, "Floor " + number + " collapses in " + (seconds >= 60 ? seconds / 60 + " minute" + (seconds >= 120 ? "s" : "") : seconds + " seconds")
+                        + ". " + (stairsOpen ? "The stairs are open. Use them." : "The guardian is still alive. Just saying."));
+                for (ServerPlayer p : here) Announcer.sound(p, SoundEvents.BELL_BLOCK, 0.7f);
+            } else if (seconds <= 10 && seconds > 0) {
+                for (ServerPlayer p : here) {
+                    p.sendSystemMessage(Component.literal("Collapse in " + seconds + "...").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                    Announcer.sound(p, SoundEvents.NOTE_BLOCK_PLING.value(), 0.6f);
+                }
+            }
+        }
+
+        if (ticksLeft <= 0) collapse();
+    }
+
+    public static String clock(int seconds) {
+        return String.format("%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private void syncBar(ServerBossEvent bar, List<ServerPlayer> here) {
+        for (ServerPlayer p : new ArrayList<>(bar.getPlayers())) if (!here.contains(p)) bar.removePlayer(p);
+        for (ServerPlayer p : here) bar.addPlayer(p);
+    }
+
+    private boolean onStairs(ServerPlayer player) {
+        BlockPos c = bossRoom.center();
+        BlockPos p = player.blockPosition();
+        return Math.abs(p.getX() - c.getX()) <= 1 && Math.abs(p.getZ() - c.getZ()) <= 1 && p.getY() <= c.getY() + 1;
+    }
+
+    /**
+     * Looks a tracked mob up by id. Chunks can unload and reload behind the party, which replaces the
+     * entity object, so nothing here holds on to entity references.
+     */
+    Mob loaded(UUID id) {
+        return id != null && level.getEntity(id) instanceof Mob mob && mob.isAlive() ? mob : null;
+    }
+
+    /** Monsters that wander into a safe room are put back where they came from. */
+    private void evictFromHavens() {
+        for (Map.Entry<UUID, Room> e : mobRooms.entrySet()) {
+            Mob mob = loaded(e.getKey());
+            if (mob == null) continue;
+            Room in = roomAt(mob.blockPosition());
+            if (in == null || !in.isHaven()) continue;
+            BlockPos c = e.getValue().center();
+            mob.teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+            mob.setTarget(null);
+        }
+    }
+
+    // ---------------------------------------------------------------- rooms coming alive
+
+    /**
+     * Right after a teleport the chunks under a room may not be ticking entities yet, and anything
+     * spawned into them would be invisible until they catch up. Rooms wait for their chunks.
+     */
+    private boolean ready(Room room) {
+        for (int[] c : new int[][]{{1, 1}, {1, ROOM - 2}, {ROOM - 2, 1}, {ROOM - 2, ROOM - 2}}) {
+            if (!level.isPositionEntityTicking(room.min.offset(c[0], 1, c[1]))) return false;
+        }
+        return true;
+    }
+
+    private void activate(Room room, ServerPlayer trigger) {
+        room.activated = true;
+        int party = Math.max(1, run.aliveCount());
+        double partyScale = 1.0 + 0.4 * (party - 1);
+
+        switch (room.type) {
+            case START, SAFE -> spawnTrader(room);
+            case MONSTER, TREASURE -> {
+                int count = 3 + number / 2 + rng.nextInt(3) + (room.type == RoomType.TREASURE ? 1 : 0);
+                count = Math.min(14, (int) Math.round(count * partyScale));
+                for (int i = 0; i < count; i++) {
+                    spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
+                }
+            }
+            case BOSS -> {
+                Mob boss = spawnMob(room, theme.boss, trigger, true, party);
+                bossId = boss == null ? null : boss.getUUID();
+                int adds = Math.min(8, (int) Math.round((1 + number / 3) * partyScale));
+                for (int i = 0; i < adds; i++) {
+                    spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
+                }
+                if (boss != null) {
+                    bossBar = new ServerBossEvent(UUID.randomUUID(), Component.literal(theme.bossName).withStyle(ChatFormatting.RED),
+                            BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+                    List<ServerPlayer> here = run.playersOnFloor(number, false);
+                    Announcer.say(here, String.format(Announcer.pick(Announcer.BOSS_SPAWN), theme.bossName));
+                    for (ServerPlayer p : here) Announcer.sound(p, SoundEvents.WITHER_SPAWN, 1.0f);
+                } else {
+                    openStairs();
+                }
+            }
+        }
+        if (room.isCombat() && room.mobs.isEmpty()) clearRoom(room);
+    }
+
+    private void spawnTrader(Room room) {
+        WanderingTrader trader = EntityTypes.WANDERING_TRADER.create(level, EntitySpawnReason.EVENT);
+        if (trader == null) return;
+        BlockPos c = room.center();
+        trader.snapTo(c.getX() + 3.5, c.getY(), c.getZ() + 0.5, 90f, 0f);
+        trader.setNoAi(true);
+        trader.setPermanentlyInvulnerable(true);
+        trader.setPersistenceRequired();
+        trader.setDespawnDelay(0);
+        trader.setSilent(true);
+        trader.setCustomName(Component.literal("Dungeon Quartermaster").withStyle(ChatFormatting.GREEN));
+        trader.setCustomNameVisible(true);
+        trader.addTag(MOB_TAG);
+        trader.getOffers().clear();
+        trader.getOffers().addAll(Loot.shopOffers(number));
+        level.addFreshEntity(trader);
+        traders.add(trader.getUUID());
+    }
+
+    private BlockPos spawnSpot(Room room, ServerPlayer avoid) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int attempt = 0; attempt < 16; attempt++) {
+            int x = room.min.getX() + 2 + rng.nextInt(ROOM - 4);
+            int z = room.min.getZ() + 2 + rng.nextInt(ROOM - 4);
+            pos.set(x, BASE_Y + 1, z);
+            if (!level.getBlockState(pos).isAir()) continue;
+            if (avoid != null && avoid.blockPosition().distSqr(pos) < 25 && attempt < 12) continue;
+            return pos.immutable();
+        }
+        return room.center();
+    }
+
+    private Mob spawnMob(Room room, EntityType<? extends Mob> type, ServerPlayer trigger, boolean isBoss, int party) {
+        Mob mob = type.create(level, EntitySpawnReason.EVENT);
+        if (mob == null) return null;
+        BlockPos spot = isBoss ? room.center() : spawnSpot(room, trigger);
+        mob.snapTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, rng.nextFloat() * 360f, 0f);
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), EntitySpawnReason.EVENT, null);
+        mob.setPersistenceRequired();
+        mob.setCanPickUpLoot(false);
+        mob.addTag(MOB_TAG);
+
+        double healthScale = 1.0 + 0.25 * (number - 1);
+        double damageScale = 1.0 + 0.12 * (number - 1);
+        AttributeInstance health = mob.getAttribute(Attributes.MAX_HEALTH);
+        AttributeInstance damage = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (isBoss) {
+            if (health != null) health.setBaseValue((60 + 40 * number) * (1.0 + 0.5 * (party - 1)));
+            if (damage != null) damage.setBaseValue(damage.getBaseValue() * damageScale * 1.5);
+            AttributeInstance scale = mob.getAttribute(Attributes.SCALE);
+            if (scale != null) scale.setBaseValue(type == EntityTypes.RAVAGER ? 1.25 : 1.8);
+            AttributeInstance follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
+            if (follow != null) follow.setBaseValue(48);
+            mob.setCustomName(Component.literal(theme.bossName).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            mob.setCustomNameVisible(true);
+        } else {
+            if (health != null) health.setBaseValue(health.getBaseValue() * healthScale);
+            if (damage != null) damage.setBaseValue(damage.getBaseValue() * damageScale);
+            mob.setCustomName(Component.literal("Lv." + number + " ").withStyle(ChatFormatting.GRAY)
+                    .append(type.getDescription().copy().withColor(theme.color)));
+        }
+        mob.setHealth(mob.getMaxHealth());
+
+        level.addFreshEntityWithPassengers(mob);
+        if (trigger != null && trigger.isAlive()) mob.setTarget(trigger);
+        room.mobs.add(mob.getUUID());
+        mobRooms.put(mob.getUUID(), room);
+        return mob;
+    }
+
+    // ---------------------------------------------------------------- things dying
+
+    /** Returns true if the dead entity belonged to this floor. */
+    public boolean onMobDeath(LivingEntity entity, DamageSource source) {
+        Room room = mobRooms.remove(entity.getUUID());
+        if (room == null) return false;
+        room.mobs.remove(entity.getUUID());
+        boolean wasBoss = entity.getUUID().equals(bossId);
+
+        if (rng.nextInt(2) == 0 || wasBoss) {
+            entity.spawnAtLocation(level, Loot.coins(wasBoss ? 10 + 5 * number : 1 + number / 3));
+        }
+        run.onKill(this, entity, source, wasBoss);
+
+        if (wasBoss) {
+            bossId = null;
+            if (bossBar != null) {
+                bossBar.removeAllPlayers();
+                bossBar = null;
+            }
+            Announcer.say(run.playersOnFloor(number, false), String.format(Announcer.pick(Announcer.BOSS_DEAD), theme.bossName));
+            openStairs();
+        }
+        if (room.mobs.isEmpty() && !room.cleared) clearRoom(room);
+        return true;
+    }
+
+    private void openStairs() {
+        stairsOpen = true;
+        setStairs(true);
+        BlockPos c = bossRoom.center();
+        level.playSound(null, c, SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.6f, 1.2f);
+    }
+
+    private void clearRoom(Room room) {
+        room.cleared = true;
+        List<ServerPlayer> alive = run.playersOnFloor(number, true);
+        for (ServerPlayer p : alive) {
+            Loot.give(p, Loot.coins(2 + number / 2));
+            run.addXp(p, 8 * number);
+            Store.get(p.getUUID()).roomsCleared++;
+            Achievement.grant(p, Achievement.ROOM_SERVICE);
+            Announcer.sound(p, SoundEvents.PLAYER_LEVELUP, 1.6f);
+        }
+        if (rng.nextInt(3) == 0) Announcer.say(alive, Announcer.pick(Announcer.ROOM_CLEARED));
+
+        if (room.type == RoomType.TREASURE) {
+            BlockPos chestPos = room.center();
+            level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+            if (level.getBlockEntity(chestPos) instanceof ChestBlockEntity chest) {
+                int slot = 11;
+                for (int i = 0; i < Math.max(1, alive.size()); i++) chest.setItem(slot++ % 27, Loot.box(Loot.Tier.forFloor(number)));
+                chest.setItem(slot++ % 27, Loot.coins(6 + 3 * number));
+                chest.setItem(slot % 27, new ItemStack(Items.COOKED_BEEF, 6));
+            }
+            for (ServerPlayer p : alive) Announcer.info(p, "A treasure chest has appeared in the cleared room.");
+        }
+        if (clearedRooms() == combatRooms()) {
+            for (ServerPlayer p : alive) Achievement.grant(p, Achievement.CLEAN_SWEEP);
+        }
+    }
+
+    // ---------------------------------------------------------------- ending
+
+    private void collapse() {
+        List<ServerPlayer> here = run.playersOnFloor(number, false);
+        Announcer.say(here, Announcer.pick(Announcer.COLLAPSE));
+        for (ServerPlayer p : here) Announcer.sound(p, SoundEvents.GENERIC_EXPLODE.value(), 0.6f);
+        List<ServerPlayer> doomed = run.playersOnFloor(number, true);
+        close();
+        for (ServerPlayer p : doomed) run.eliminate(p);
+    }
+
+    /** Removes everything that lives on this floor. The blocks stay; nobody is coming back for them. */
+    public void close() {
+        if (closed) return;
+        closed = true;
+        timerBar.removeAllPlayers();
+        if (bossBar != null) bossBar.removeAllPlayers();
+        for (UUID id : mobRooms.keySet()) {
+            Mob mob = loaded(id);
+            if (mob != null) mob.discard();
+        }
+        for (UUID id : traders) {
+            Entity trader = level.getEntity(id);
+            if (trader != null) trader.discard();
+        }
+        mobRooms.clear();
+        traders.clear();
+    }
+}
