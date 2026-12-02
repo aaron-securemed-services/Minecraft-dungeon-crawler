@@ -226,12 +226,8 @@ public final class Run {
         Announcer.say(players, String.format(Announcer.pick(Announcer.RUN_START), FINAL_FLOOR));
         Announcer.say(players, Announcer.pick(Announcer.FLOOR_START));
         for (ServerPlayer p : players) {
-            Announcer.info(p, solo
-                    ? "Solo crawl: you have " + maxLives + " lives and nobody to revive you. Lose them all and the run is over."
-                    : "Party crawl: you each have " + maxLives + " lives. Ghosts are revived when the party reaches the next floor.");
-            Announcer.info(p, "Starter kit: a sword, a shield (hold right-click to block), leather armour and bread (hold right-click to eat).");
-            Announcer.info(p, "Emeralds are coins; spend them at the Quartermaster in safe rooms.");
-            Announcer.info(p, "Kill the floor guardian, then stand on the glowing stairwell before the floor collapses.");
+            Announcer.info(p, (solo ? "Solo: " : "Party: ") + maxLives + " lives. Right-click: block with the shield, eat bread.");
+            Announcer.info(p, "Kill the guardian, stand on the glowing stairs. /crawl help for more.");
         }
     }
 
@@ -347,10 +343,12 @@ public final class Run {
                 Member m = members.get(p.getUUID());
                 if (m == null) continue;
                 Store.PlayerData d = Store.get(p.getUUID());
-                if (d.hud) Hud.show(p, Hud.lines(p, this, m, floors.get(m.floor)),
+                // A window such as a trade screen or locker is open: get the panel out of its way.
+                boolean windowOpen = p.containerMenu != p.inventoryMenu;
+                if (d.hud && !windowOpen) Hud.show(p, Hud.lines(p, this, m, floors.get(m.floor)),
                         Component.literal(" DUNGEON CRAWL ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
                 else Hud.hide(p);
-                if (!d.hud || m.ghost) hud(p);
+                if ((!d.hud || m.ghost) && !windowOpen) hud(p);
             }
         }
         if (age % 5 == 0) {

@@ -65,6 +65,8 @@ public final class Floor {
         boolean cleared;
         /** A room with a district boss: a named mini-boss that carries a map to the stairs. */
         boolean district;
+        /** How many monsters this room will hold, decided when the floor is made so the total is known. */
+        int planned;
         final Set<UUID> mobs = new HashSet<>();
 
         Room(int cx, int cz) {
@@ -203,6 +205,19 @@ public final class Floor {
             int districts = grid >= 5 ? 2 : 1;
             for (int d = 0; d < districts && i < rest.size(); d++, i++) rest.get(i).district = true;
         }
+        int party = Math.max(1, run.aliveCount());
+        double partyScale = 1.0 + 0.4 * (party - 1);
+        for (Room[] row : rooms) {
+            for (Room r : row) {
+                if (r.type == RoomType.MONSTER || r.type == RoomType.TREASURE) {
+                    int count = 3 + number / 2 + rng.nextInt(3) + (r.type == RoomType.TREASURE ? 1 : 0);
+                    r.planned = Math.min(14, (int) Math.round(count * partyScale)) + (r.district ? 1 : 0);
+                } else if (r.type == RoomType.BOSS) {
+                    r.planned = 1 + Math.min(8, (int) Math.round((1 + number / 3) * partyScale));
+                }
+                totalMonsters += r.planned;
+            }
+        }
     }
 
     private void connect(int ax, int az, int bx, int bz) {
@@ -279,6 +294,7 @@ public final class Floor {
                     // The crawlers' corner: a crafting table for bombs and a barrel that opens your locker.
                     set(pos, ox + 8, BASE_Y + 1, oz + 4, Blocks.CRAFTING_TABLE.defaultBlockState());
                     set(pos, ox + 8, BASE_Y + 1, oz + 12, Blocks.BARREL.defaultBlockState());
+                    set(pos, ox + 5, BASE_Y + 1, oz + 4, Blocks.BREWING_STAND.defaultBlockState());
                 } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
                     BlockState pillar = theme.pillar.defaultBlockState();
                     for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {
@@ -403,6 +419,15 @@ public final class Floor {
             }
         }
 
+        if (age % 20 == 0) {
+            unstickClimbers();
+            recentlyHurt.entrySet().removeIf(e -> {
+                if (age - e.getValue() < 200) return false;
+                Mob mob = loaded(e.getKey());
+                if (mob != null) mob.setCustomNameVisible(false);
+                return true;
+            });
+        }
         if (age % 10 == 0) {
             evictFromHavens();
             if (bossBar != null) {
@@ -463,6 +488,27 @@ public final class Floor {
         return id != null && level.getEntity(id) instanceof Mob mob && mob.isAlive() ? mob : null;
     }
 
+    /**
+     * Spiders climb walls, and in these rooms they end up clinging to the ceiling out of reach.
+     * Any climber that gets high up is put back on the floor below it.
+     */
+    private void unstickClimbers() {
+        for (UUID id : mobRooms.keySet()) {
+            Mob mob = loaded(id);
+            if (mob == null || !(mob instanceof net.minecraft.world.entity.monster.spider.Spider)) continue;
+            if (mob.getY() < BASE_Y + 2.5) continue;
+            BlockPos below = BlockPos.containing(mob.getX(), BASE_Y + 1, mob.getZ());
+            if (level.getBlockState(below).isAir() && level.getBlockState(below.above()).isAir()) {
+                mob.teleportTo(mob.getX(), BASE_Y + 1, mob.getZ());
+            } else {
+                Room home = mobRooms.get(id);
+                BlockPos c = home.center();
+                mob.teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+            }
+            mob.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        }
+    }
+
     /** Monsters that wander into a safe room are put back where they came from. */
     private void evictFromHavens() {
         for (Map.Entry<UUID, Room> e : mobRooms.entrySet()) {
@@ -497,8 +543,7 @@ public final class Floor {
         switch (room.type) {
             case START, SAFE -> spawnTrader(room);
             case MONSTER, TREASURE -> {
-                int count = 3 + number / 2 + rng.nextInt(3) + (room.type == RoomType.TREASURE ? 1 : 0);
-                count = Math.min(14, (int) Math.round(count * partyScale));
+                int count = room.planned - (room.district ? 1 : 0);
                 for (int i = 0; i < count; i++) {
                     spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
                 }
@@ -514,7 +559,7 @@ public final class Floor {
             case BOSS -> {
                 Mob boss = spawnMob(room, theme.boss, trigger, true, party);
                 bossId = boss == null ? null : boss.getUUID();
-                int adds = Math.min(8, (int) Math.round((1 + number / 3) * partyScale));
+                int adds = room.planned - 1;
                 for (int i = 0; i < adds; i++) {
                     spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
                 }
@@ -533,11 +578,11 @@ public final class Floor {
     }
 
     private void spawnTrader(Room room) {
-        spawnTrader(room, 3.5, 90f, "Dungeon Quartermaster", "Sells gear, bombs, lockers and boxes", Loot.shopOffers(number, level));
-        spawnTrader(room, -3.5, -90f, "Pawnbroker", "Buys your spare gear", Loot.pawnOffers());
+        spawnTrader(room, 3.5, 90f, "Quartermaster", Loot.shopOffers(number, level));
+        spawnTrader(room, -3.5, -90f, "Pawnbroker", Loot.pawnOffers());
     }
 
-    private void spawnTrader(Room room, double dx, float yaw, String name, String what, net.minecraft.world.item.trading.MerchantOffers stock) {
+    private void spawnTrader(Room room, double dx, float yaw, String name, net.minecraft.world.item.trading.MerchantOffers stock) {
         WanderingTrader trader = EntityTypes.WANDERING_TRADER.create(level, EntitySpawnReason.EVENT);
         if (trader == null) return;
         BlockPos c = room.center();
@@ -547,9 +592,10 @@ public final class Floor {
         trader.setPersistenceRequired();
         trader.setDespawnDelay(0);
         trader.setSilent(true);
-        trader.setCustomName(Component.literal(name).withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(" (" + what + ")").withStyle(ChatFormatting.GRAY)));
-        trader.setCustomNameVisible(true);
+        // Kept short: the trade window prints this name next to its own "Trades" label.
+        trader.setCustomName(Component.literal(name).withStyle(ChatFormatting.GREEN));
+        // Shown when you look at the trader; always-on tags are huge up close and cover the side panel.
+        trader.setCustomNameVisible(false);
         trader.addTag(MOB_TAG);
         trader.getOffers().clear();
         trader.getOffers().addAll(stock);
@@ -581,8 +627,12 @@ public final class Floor {
     final Map<UUID, String> districtNames = new HashMap<>();
     /** Each monster's name without its health bar, so the bar can be redrawn as it takes damage. */
     final Map<UUID, Component> baseNames = new HashMap<>();
+    /** Ordinary monsters showing their health bar because they were hit, and when. */
+    final Map<UUID, Integer> recentlyHurt = new HashMap<>();
     /** For the Overseer's recap when the party moves on. */
     final Map<String, Integer> killsBy = new HashMap<>();
+    int totalMonsters;
+    int monstersKilled;
     int deaths;
     int startAge;
 
@@ -677,8 +727,16 @@ public final class Floor {
     /** Called when a monster on this floor is hurt: show its health bar. */
     boolean onMobDamaged(LivingEntity entity) {
         if (!(entity instanceof Mob mob) || !baseNames.containsKey(mob.getUUID())) return false;
+        // Ordinary monsters show their name and bar for a while after they're hit, so you see the ones
+        // you're fighting without every monster in the room labelled. Elites, district bosses and
+        // guardians show theirs all the time.
         updateHealthName(mob);
-        if (mob.isAlive()) mob.setCustomNameVisible(true);
+        if (mob.isAlive() && !mob.isCustomNameVisible()) {
+            mob.setCustomNameVisible(true);
+            recentlyHurt.put(mob.getUUID(), age);
+        } else if (recentlyHurt.containsKey(mob.getUUID())) {
+            recentlyHurt.put(mob.getUUID(), age);
+        }
         return true;
     }
 
@@ -707,6 +765,7 @@ public final class Floor {
         if (room == null) return false;
         room.mobs.remove(entity.getUUID());
         boolean wasBoss = entity.getUUID().equals(bossId);
+        monstersKilled++;
         boolean elite = elites.remove(entity.getUUID());
         boolean district = districtBosses.remove(entity.getUUID());
         baseNames.remove(entity.getUUID());

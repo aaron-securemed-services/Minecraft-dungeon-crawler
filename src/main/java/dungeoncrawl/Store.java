@@ -45,6 +45,9 @@ public final class Store {
         public int lockerSize;
         public List<String> locker = new ArrayList<>();
         public boolean bedroll;
+        /** Owns an Alchemy Table: can brew potions at the brewing stand in safe rooms. */
+        public boolean alchemy;
+        public int potionsBrewed;
         /** Show the side panel in the dungeon. */
         public boolean hud = true;
 

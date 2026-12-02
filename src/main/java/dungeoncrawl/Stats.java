@@ -152,21 +152,24 @@ public final class Stats {
         Store.PlayerData d = Store.get(player.getUUID());
         player.sendSystemMessage(Component.literal("Stats · " + d.unspentPoints() + " unspent point" + (d.unspentPoints() == 1 ? "" : "s"))
                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        // Short lines: long chat lines wrap and spill over the health bar. Details are in the hover text.
+        MutableComponent row = Component.literal(" ");
         for (Stat s : Stat.values()) {
-            MutableComponent line = Component.literal("  " + s.title + " " + value(d, s)).withStyle(ChatFormatting.WHITE);
+            MutableComponent cell = Component.literal(s.name() + " " + value(d, s)).withStyle(st -> st.withColor(ChatFormatting.WHITE)
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(s.title + ": " + s.description))));
+            row.append(cell);
             if (canSpend && d.unspentPoints() > 0 && spent(d, s) < MAX_SPENT) {
-                line.append(" ").append(Component.literal("[+1]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true)
+                row.append(Component.literal("[+]").withStyle(st -> st.withColor(ChatFormatting.GREEN).withBold(true)
                         .withClickEvent(new ClickEvent.RunCommand("/crawl stat " + s.name().toLowerCase()))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("Spend a point on " + s.title + ".\n" + s.description)))));
             }
-            line.append(Component.literal("  " + s.description).withStyle(ChatFormatting.DARK_GRAY));
-            player.sendSystemMessage(line);
+            row.append("  ");
         }
-        player.sendSystemMessage(Component.literal("  Mana " + (int) maxMana(d) + " max, +" + String.format("%.2f", manaRegen(d)) + " per second · Explosives Handling "
-                + d.explosivesLevel() + " · Followers " + d.followers).withStyle(ChatFormatting.GRAY));
+        player.sendSystemMessage(row);
+        player.sendSystemMessage(Component.literal(" Mana " + (int) maxMana(d) + " (+" + String.format("%.1f", manaRegen(d)) + "/s) · Explosives "
+                + d.explosivesLevel() + " · Followers " + Fans.compact(d.followers)).withStyle(ChatFormatting.GRAY));
         if (!canSpend && d.unspentPoints() > 0) {
-            player.sendSystemMessage(Component.literal("  You can spend points from floor 3 on, after picking a race and class, while standing in a start or safe room.")
-                    .withStyle(ChatFormatting.DARK_GRAY));
+            player.sendSystemMessage(Component.literal(" Spend points in a start or safe room, from floor 3.").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 }

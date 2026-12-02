@@ -214,8 +214,7 @@ public final class Persona {
     /** Clickable chat menu. Hovering an option explains it; clicking runs the command. */
     public static void showMenu(ServerPlayer player, Run.Member m) {
         player.sendSystemMessage(Component.literal("═══ Choose who you are ═══").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        player.sendSystemMessage(Component.literal("Hover over a name to read about it, click to choose. "
-                + "You can change each choice " + MAX_CHANGES + " times while you are on floor " + PICK_FLOOR + "; after that it is locked for the run.")
+        player.sendSystemMessage(Component.literal("Hover to read, click to pick. " + MAX_CHANGES + " changes each, on floor " + PICK_FLOOR + " only.")
                 .withStyle(ChatFormatting.GRAY));
         MutableComponent races = Component.literal("Race: ").withStyle(ChatFormatting.WHITE);
         for (Race r : Race.values()) races.append(option(r.title, r.color, r.description, "/crawl race " + r.name().toLowerCase())).append(" ");
@@ -226,9 +225,8 @@ public final class Persona {
                     "/crawl class " + c.name().toLowerCase())).append(" ");
         }
         player.sendSystemMessage(classes);
-        player.sendSystemMessage(Component.literal("Now: " + (m.race == null ? "no race" : m.race.title) + ", "
-                + (m.cls == null ? "no class" : m.cls.title)
-                + " · race changes left " + (MAX_CHANGES - m.raceChanges) + ", class changes left " + (MAX_CHANGES - m.classChanges))
+        player.sendSystemMessage(Component.literal("Now: " + (m.race == null ? "no race" : m.race.title) + " " + (m.cls == null ? "/ no class" : m.cls.title)
+                + " · changes left " + (MAX_CHANGES - m.raceChanges) + "/" + (MAX_CHANGES - m.classChanges))
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 

@@ -39,6 +39,8 @@ Overseer comments on your performance.
   sponsors who send gifts.
 - **Elites and district bosses**: titled elite monsters, and named mini-bosses that drop a map to
   the stairs. Every monster shows a health bar.
+- **Alchemy**: buy an Alchemy Table and brew potions (healing, strength, mana and more) from
+  monster parts at the brewing stand in safe rooms.
 - **Personal space**: a Pawnbroker who buys your spare gear, a personal locker that keeps items
   between deaths and runs, and a bedroll so you respawn in a safe room.
 - **Crawler interface**: a side panel with your floor, timer, lives, mana and followers, and a
@@ -94,7 +96,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.5.0.jar`](downloads/dungeon-crawl-0.5.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.6.0.jar`](downloads/dungeon-crawl-0.6.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -152,7 +154,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.5.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.6.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
@@ -246,6 +248,8 @@ the full player guide.
 | `/crawl stats` | Shows your level, stats (with buttons to spend points), skills, followers, spells and achievements |
 | `/crawl stat <stat> [points]` | Spends stat points, in a start or safe room |
 | `/crawl hud` | Turns the side panel on or off |
+| `/crawl alchemy` / `/crawl brew <potion>` | Brews potions (needs an Alchemy Table, in a start or safe room) |
+| `/crawl version` | Shows which version of the mod is running |
 | `/crawl status` | Shows every run in progress (and saved runs waiting to continue) |
 | `/crawl box <tier>` | Operators only: gives a loot box |
 | `/crawl skip` | Operators only: jumps to the next floor |
@@ -278,3 +282,9 @@ then start a test server with the environment variable `DUNGEONCRAWL_SELFTEST=1`
 (`DUNGEONCRAWL_SELFTEST=1 ./gradlew runServer --args=nogui`). A fake player clears all eighteen floors,
 then solo and party scenarios are run with a second fake player, and the log ends with
 `SELFTEST RESULT PASS` or `FAIL`.
+
+There is also a screenshot tour for checking how things look in a real game window. Start the game
+client with `DUNGEONCRAWL_DEMO=1` and `--quickPlaySingleplayer <world>`: the first player to join is
+walked through the side panel, both traders, the locker, the alchemy menu, monster health bars, the
+race and class menu and the stats sheet, and the log prints `DEMO SHOT <name>` whenever a scene is
+ready to capture. On a headless Linux machine this works under Xvfb with Mesa's software drivers.

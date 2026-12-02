@@ -228,6 +228,7 @@ final class SelfTest {
                 check(Store.get(id).followers > 0, "followers gained: " + Store.get(id).followers);
             }
             check(f.clearedRooms() == f.combatRooms(), "all rooms cleared " + f.clearedRooms() + "/" + f.combatRooms());
+            check(f.monstersKilled == f.totalMonsters, "monster count reaches zero: " + f.monstersKilled + "/" + f.totalMonsters);
             if (n == 3) {
                 int opened = 0;
                 for (int guard = 0; guard < 200; guard++) {
@@ -341,6 +342,23 @@ final class SelfTest {
             check(Persona.cast(p(), member(), Persona.Spell.MENDING) && member().mana < 15, "casting costs mana");
             check(Loot.pawnOffers().size() > 20, "Pawnbroker buys gear");
             check(f.traders.size() == 2, "Quartermaster and Pawnbroker in the start room");
+            // Alchemy: buy the table, brew a potion from monster parts.
+            check(f.level.getBlockState(c.offset(-3, 0, -4)).is(net.minecraft.world.level.block.Blocks.BREWING_STAND), "brewing stand in the start room");
+            Alchemy.useKit(p(), Alchemy.kit());
+            check(d.alchemy, "alchemy table unlocked");
+            p().getInventory().setItem(20, new ItemStack(net.minecraft.world.item.Items.ROTTEN_FLESH, 3));
+            p().getInventory().setItem(21, new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE, 1));
+            Alchemy.Recipe healing = Alchemy.recipe("healing");
+            check(Alchemy.canBrew(p(), healing) && Alchemy.brew(p(), healing) == null, "brewed a healing potion");
+            check(!Alchemy.canBrew(p(), healing), "brewing used up the parts");
+            boolean potion = false;
+            for (int i = 0; i < p().getInventory().getContainerSize(); i++) if (p().getInventory().getItem(i).is(net.minecraft.world.item.Items.POTION)) potion = true;
+            check(potion, "potion in inventory");
+            member().mana = 0;
+            Alchemy.drinkMana(p(), Alchemy.manaDraught(), member());
+            check(member().mana >= 15, "mana draught refills mana");
+            check(f.totalMonsters > 0 && f.totalMonsters - f.monstersKilled > 0, "monster count: " + (f.totalMonsters - f.monstersKilled) + " of " + f.totalMonsters);
+            check(DungeonCrawl.version().startsWith("0."), "version: " + DungeonCrawl.version());
         });
     }
 

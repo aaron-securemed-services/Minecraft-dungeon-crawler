@@ -24,6 +24,8 @@ first.
 | `/crawl stats` | Your level, stats (with buttons to spend points), skills, followers, spells and achievements |
 | `/crawl stat <stat> [points]` | Spend stat points, in a start or safe room |
 | `/crawl hud` | Turn the side panel on or off |
+| `/crawl alchemy` / `/crawl brew <potion>` | Brew potions (needs an Alchemy Table, in a start or safe room) |
+| `/crawl version` | Show which version of the mod is running |
 | `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
 
 ## The goal of each floor
@@ -74,8 +76,10 @@ with a full timer. Lives, race, class and levels are kept; ghosts come back with
 ## Reading the screen
 
 - **Side panel (right of the screen):** your crawler interface. It shows the floor, time left
-  before collapse, rooms cleared, whether the stairs are open, your lives, mana, level and
-  followers, and any stat points waiting to be spent. At the bottom it explains **whatever you're
+  before collapse, rooms cleared, **how many monsters are left on the floor** (for example
+  "Monsters 13 left of 31"), whether the stairs are open, your lives, mana, level and followers,
+  and any stat points waiting to be spent. It gets out of the way while a trade, locker or
+  crafting window is open. At the bottom it explains **whatever you're
   holding**, in short lines, so you don't have to open your inventory to read a description.
   Type **`/crawl hud`** to switch it off or back on. (F1 hides everything, as usual.) With the
   panel off, a one-line summary shows above your hotbar instead.
@@ -85,9 +89,9 @@ with a full timer. Lives, race, class and levels are kept; ghosts come back with
 - **Experience bar:** inside the dungeon it shows your **mana** (the number is how much you have,
   the bar how full it is). Your normal Minecraft experience is put aside and given back when you
   leave.
-- **Health bars over monsters:** every monster shows `■■■■■■■■■■ 14` after its name once it's been
-  hit, green, then yellow, then red. Elites, district bosses and guardians show theirs all the
-  time.
+- **Health bars over monsters:** look at a monster to see its name and health bar,
+  `■■■■■■■■■■ 14`, which goes green, then yellow, then red. Elites, district bosses and guardians
+  show theirs all the time. Traders' names also show when you look at them.
 - **[OVERSEER] messages in chat:** warnings, jokes, recaps between floors, and news about your
   party.
 
@@ -135,7 +139,8 @@ His stock grows the deeper you are:
 
 | Floors | Weapons and armour | Other |
 | --- | --- | --- |
-| all | copper sword (4), copper spear (5), iron sword (8), shield (8), bow (10), crossbow (12) | bread, beef, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, Bronze (15) and Silver (40) loot boxes, Locker Deeds, Bedroll |
+| all | copper sword (4), copper spear (5), iron sword (8), shield (8), bow (10), crossbow (12) | bread, beef, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, Bronze (15) and Silver (40) loot boxes, Locker Deeds, Bedroll, Alchemy Table (25) |
+| 2+ | | Mana Draught (8) |
 | 3+ | iron axe, iron spear, iron armour (6–12), spectral arrows | splash healing, Fire Jugs |
 | 4+ | trident (30) | Totem of Undying (64) |
 | 5+ | diamond sword, axe and spear (22–24), Power II bow, Multishot crossbow, diamond armour (20–32) | strength potion, Sticky Lobbers, Gold Loot Box (100) |
@@ -165,6 +170,31 @@ trade them with villagers or craft an emerald block in your own world.
 - **Bedroll (20 emeralds):** right-click it once to unpack it for good. After that, when you die
   you respawn in the **last start or safe room you walked through** on that floor, instead of the
   start room. Pair it with the locker: die, and wake up next to your backup gear.
+
+## Alchemy: brewing potions
+
+Buy an **Alchemy Table** from the Quartermaster (25 emeralds) and right-click it to set it up for
+good. Then right-click the **brewing stand** in any start or safe room (or type `/crawl alchemy`
+while standing in one). A list of potions appears in chat: green ones you have the parts for,
+grey ones you don't. Hover over one to see what it does, and click it to brew.
+
+The parts come from monsters: **rotten flesh** (zombies, husks, drowned), **bones** (skeletons
+and their cousins), **spider eyes and string** (spiders), **blaze powder** (blazes, on The Furnace
+floors), plus **glass bottles** and **gunpowder** (bomb parts and the Quartermaster).
+
+| Potion | Parts | What it does |
+| --- | --- | --- |
+| Healing Potion | 3 rotten flesh, 1 glass bottle | Heals 2 hearts |
+| Splash Healing | 3 rotten flesh, 1 gunpowder, 1 glass bottle | Thrown: heals everyone in the splash |
+| Strong Healing | 4 rotten flesh, 2 bones, 1 glass bottle | Heals 4 hearts |
+| Regeneration | 2 spider eyes, 1 bone, 1 glass bottle | Heals slowly for 45 seconds |
+| Swiftness | 3 string, 1 glass bottle | Faster movement for 3 minutes |
+| Strength | 4 bones, 1 glass bottle | More melee damage for 3 minutes |
+| Night Vision | 1 spider eye, 1 coal, 1 glass bottle | See in the dark |
+| Fire Resistance | 1 blaze powder, 1 coal, 1 glass bottle | Immune to fire |
+| **Mana Draught** | 2 string, 1 spider eye, 1 glass bottle | Right-click to drink: refills 15 mana at once |
+
+Mana Draughts are also sold by the Quartermaster from floor 2.
 
 ## Bombs and crafting
 
@@ -355,7 +385,7 @@ Each achievement is earned once per player and pays out a loot box. `/crawl stat
 you have; the rest show as `???`.
 
 <details>
-<summary>Show all 26 achievements (spoilers)</summary>
+<summary>Show all 27 achievements (spoilers)</summary>
 
 | Achievement | How to earn it | Reward |
 | --- | --- | --- |
@@ -380,6 +410,7 @@ you have; the rest show as `???`.
 | No Way But Down | Reach floor 5 | Gold |
 | Deep End | Reach floor 9 | Platinum |
 | Unlucky Thirteen | Reach floor 13 | Platinum |
+| Questionable Chemistry | Brew your first potion | Bronze |
 | Demolitions Expert | Reach Explosives Handling 5 | Silver |
 | Under New Management | Kill a district boss | Silver |
 | Internet Famous | Reach 1,000 followers | Gold |
