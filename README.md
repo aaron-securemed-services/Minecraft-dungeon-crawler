@@ -76,7 +76,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.2.0.jar`](downloads/dungeon-crawl-0.2.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.3.0.jar`](downloads/dungeon-crawl-0.3.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 

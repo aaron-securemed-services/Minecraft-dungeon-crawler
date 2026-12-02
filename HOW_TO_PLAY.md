@@ -179,6 +179,19 @@ you have; the rest show as `???`.
 
 </details>
 
+## Controls you'll need
+
+| Action | How |
+| --- | --- |
+| **Eat** | Select the food in your hotbar (number keys **1–9** or scroll), then **hold right-click** until you've finished eating. You can only eat when your food bar isn't full. |
+| **Block with the shield** | With the shield in your off-hand (left hand), **hold right-click**. You move slowly while blocking, but arrows and hits from the front do nothing. |
+| **Move an item to your off-hand** | Hold it and press **F**. |
+| **Wear armour** | Press **E** to open your inventory, then **shift-click** the armour piece. |
+| **Mac trackpad right-click** | Click with two fingers. To *hold* right-click, press with two fingers and keep pressing. A mouse makes fighting much easier. |
+
+If you're holding food in your main hand, right-click eats instead of blocking, so switch back to
+your sword before a fight.
+
 ## Survival tips
 
 1. **Open your loot box first.** You earn "Showed Up" the moment you arrive, and its Bronze box
@@ -212,8 +225,9 @@ These need **Allow Commands** turned on for the world.
 ## Good to know
 
 - Inside the dungeon you're in **Adventure mode**: you can't break or place blocks.
-- You go in with your normal inventory plus a small starter kit (a stone sword, bread and a few
-  emeralds). For a fair run, use a fresh world or empty your pockets first.
+- You go in with your normal inventory plus a starter kit: a stone sword, a shield, a set of
+  leather armour, 8 bread and 4 emeralds. The shield and armour go straight onto you if those
+  slots are empty. For a fair run, use a fresh world or empty your pockets first.
 - The dungeon is in its own dimension; your normal world is untouched.
 - Party members can't hurt each other.
 - More players means more monsters per room and tougher guardians.

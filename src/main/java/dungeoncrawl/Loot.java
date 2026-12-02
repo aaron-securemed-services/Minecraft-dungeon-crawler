@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -183,10 +184,22 @@ public final class Loot {
         return out;
     }
 
+    /** Basic gear for every crawler: enough to survive the first rooms, not enough to get cocky. */
     public static void giveStarterKit(ServerPlayer player) {
         give(player, new ItemStack(Items.STONE_SWORD));
+        wear(player, EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        wear(player, EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        wear(player, EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+        wear(player, EquipmentSlot.LEGS, new ItemStack(Items.LEATHER_LEGGINGS));
+        wear(player, EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
         give(player, new ItemStack(Items.BREAD, 8));
         give(player, coins(4));
+    }
+
+    /** Puts the item straight into an empty equipment slot, or into the inventory if the slot is taken. */
+    private static void wear(ServerPlayer player, EquipmentSlot slot, ItemStack stack) {
+        if (player.getItemBySlot(slot).isEmpty()) player.setItemSlot(slot, stack);
+        else give(player, stack);
     }
 
     private static MerchantOffer offer(int price, ItemStack result) {

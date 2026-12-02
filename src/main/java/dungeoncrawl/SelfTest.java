@@ -52,6 +52,8 @@ final class SelfTest {
             check(run() != null && !run().solo && run().maxLives == Run.PARTY_LIVES, "party run started");
             check(p().level().dimension().equals(DungeonCrawl.DUNGEON), "player in dungeon dim");
             check(p().gameMode() == GameType.ADVENTURE, "adventure mode");
+            check(p().getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD), "starter shield in off-hand");
+            check(p().getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.LEATHER_CHESTPLATE), "starter armour worn");
             planFloor(1);
         });
         return 1;

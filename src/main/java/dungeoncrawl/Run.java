@@ -141,6 +141,7 @@ public final class Run {
             Announcer.info(p, solo
                     ? "Solo crawl: you have " + maxLives + " lives and nobody to revive you. Lose them all and the run is over."
                     : "Party crawl: you each have " + maxLives + " lives. Ghosts are revived when the party reaches the next floor.");
+            Announcer.info(p, "Starter kit: a sword, a shield (hold right-click to block), leather armour and bread (hold right-click to eat).");
             Announcer.info(p, "Emeralds are coins; spend them at the Quartermaster in safe rooms.");
             Announcer.info(p, "Kill the floor guardian, then stand on the glowing stairwell before the floor collapses.");
         }
