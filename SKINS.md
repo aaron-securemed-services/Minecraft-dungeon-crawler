@@ -42,6 +42,8 @@ The skin is looked up online, so it may take a few seconds to appear.
 
 ## Make your own skin
 
+![How to make a companion skin](docs/skins/how_to_make_a_skin.png)
+
 1. **Start from the template.** Download [`docs/skins/template.png`](docs/skins/template.png)
    (64×64 pixels). [`docs/skins/template_map.png`](docs/skins/template_map.png) is the same layout
    with every part labelled: head, body, arms and legs, each with an outer "jacket" layer.
