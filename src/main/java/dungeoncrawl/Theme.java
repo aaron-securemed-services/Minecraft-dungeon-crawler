@@ -34,6 +34,30 @@ public enum Theme {
             Blocks.SHROOMLIGHT, Blocks.GILDED_BLACKSTONE,
             List.of(EntityTypes.WITHER_SKELETON, EntityTypes.BLAZE, EntityTypes.PIGLIN_BRUTE, EntityTypes.MAGMA_CUBE, EntityTypes.HUSK),
             EntityTypes.WITHER_SKELETON, "The Cinder Baron"),
+    FROSTVAULT("The Frost Vault", 0x9fd8ff,
+            List.of(Blocks.PACKED_ICE, Blocks.PACKED_ICE, Blocks.BLUE_ICE, Blocks.SNOW_BLOCK),
+            List.of(Blocks.SNOW_BLOCK, Blocks.PACKED_ICE, Blocks.CALCITE),
+            Blocks.SEA_LANTERN, Blocks.BLUE_ICE,
+            List.of(EntityTypes.STRAY, EntityTypes.STRAY, EntityTypes.POLAR_BEAR, EntityTypes.ZOMBIE_VILLAGER, EntityTypes.SKELETON, EntityTypes.WITCH),
+            EntityTypes.STRAY, "The Pale Warden"),
+    ARCHIVE("The Drowned Archive", 0x3fb7a0,
+            List.of(Blocks.PRISMARINE_BRICKS, Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE, Blocks.PRISMARINE),
+            List.of(Blocks.DARK_PRISMARINE, Blocks.PRISMARINE_BRICKS, Blocks.PRISMARINE),
+            Blocks.SEA_LANTERN, Blocks.BOOKSHELF,
+            List.of(EntityTypes.DROWNED, EntityTypes.DROWNED, EntityTypes.VINDICATOR, EntityTypes.WITCH, EntityTypes.SKELETON, EntityTypes.EVOKER),
+            EntityTypes.EVOKER, "The Head Archivist"),
+    GILDED("The Gilded Court", 0xf2c94c,
+            List.of(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.GILDED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.QUARTZ_BRICKS),
+            List.of(Blocks.QUARTZ_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.GOLD_BLOCK),
+            Blocks.SHROOMLIGHT, Blocks.QUARTZ_PILLAR,
+            List.of(EntityTypes.PIGLIN_BRUTE, EntityTypes.PIGLIN_BRUTE, EntityTypes.ZOGLIN, EntityTypes.WITHER_SKELETON, EntityTypes.BLAZE, EntityTypes.VINDICATOR),
+            EntityTypes.ZOGLIN, "Duchess Gorehoof"),
+    ECHOES("The Echoing Deep", 0x2fa7a7,
+            List.of(Blocks.DEEPSLATE_TILES, Blocks.SCULK, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.REINFORCED_DEEPSLATE),
+            List.of(Blocks.SCULK, Blocks.DEEPSLATE_TILES, Blocks.POLISHED_DEEPSLATE),
+            Blocks.VERDANT_FROGLIGHT, Blocks.REINFORCED_DEEPSLATE,
+            List.of(EntityTypes.WITHER_SKELETON, EntityTypes.BREEZE, EntityTypes.VINDICATOR, EntityTypes.CAVE_SPIDER, EntityTypes.STRAY, EntityTypes.EVOKER),
+            EntityTypes.BREEZE, "The Howling Hush"),
     HOLLOW("The Hollow", 0xc58cff,
             List.of(Blocks.END_STONE_BRICKS, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK, Blocks.END_STONE),
             List.of(Blocks.PURPUR_BLOCK, Blocks.END_STONE_BRICKS, Blocks.OBSIDIAN),
@@ -64,7 +88,7 @@ public enum Theme {
         this.bossName = bossName;
     }
 
-    /** Floors 1-2 use the first theme, 3-4 the second, and so on. */
+    /** Floors 1-2 use the first theme, 3-4 the second, and so on; the Hollow is the last two floors. */
     public static Theme forFloor(int floor) {
         Theme[] all = values();
         return all[Math.min((floor - 1) / 2, all.length - 1)];
