@@ -25,6 +25,10 @@ first.
 | `/crawl stat <stat> [points]` | Spend stat points, in a start or safe room |
 | `/crawl hud` | Turn the side panel on or off |
 | `/crawl alchemy` / `/crawl brew <potion>` | Brew potions (needs an Alchemy Table, in a start or safe room) |
+| `/crawl workshop <sapper/armorer/kitchen>` | Use one of your safe-room tables (or just right-click it) |
+| `/crawl journal` | Get your Crawler's Journal: your progress level by level and floor by floor |
+| `/crawl companion` | Add, dress and remove companions who fight beside you |
+| `/crawl monsters` | List every kind of monster the dungeon knows |
 | `/crawl version` | Show which version of the mod is running |
 | `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
 
@@ -51,17 +55,41 @@ who is on the death screen or offline at that moment.
 
 Bigger floors get more time:
 
-| Floors | Theme | Rooms | Time | Guardian |
-| --- | --- | --- | --- | --- |
-| 1–2 | The Cellars | 9 | 16:15 | Grubwick the Unwashed (a giant zombie) |
-| 3–4 | The Mossworks | 16 | 25:00 | Mother Skitter (a giant spider) |
-| 5–6 | The Foundry | 25 | 36:15 | Foreman Krull (a giant vindicator) |
-| 7–8 | The Furnace | 36 | 50:00 | The Cinder Baron (a giant wither skeleton) |
-| 9–10 | The Frost Vault | 36 | 50:00 | The Pale Warden (a giant stray archer) |
-| 11–12 | The Drowned Archive | 36 | 50:00 | The Head Archivist (a giant evoker that summons vexes) |
-| 13–14 | The Gilded Court | 36 | 50:00 | Duchess Gorehoof (a giant zoglin) |
-| 15–16 | The Echoing Deep | 36 | 50:00 | The Howling Hush (a giant breeze) |
-| 17–18 | The Hollow | 36 | 50:00 | The Hollow King (a ravager) |
+| Floors | Rooms | Time |
+| --- | --- | --- |
+| 1–2 | 9 | 16:15 |
+| 3–4 | 16 | 25:00 |
+| 5–6 | 25 | 36:15 |
+| 7–18 | 36 | 50:00 |
+
+### The eighteen floors
+
+Every floor has its own theme, modelled on the floors in the books: its own blocks, lighting,
+monster mix and guardian. The first two floors are the tutorial tunnels, and their safe rooms
+have a red-and-white checkered diner floor.
+
+| Floor | Theme | What it's like | Guardian |
+| --- | --- | --- | --- |
+| 1 | The Training Tunnels | Stone-brick tunnels, zombies, spiders, skeletons | Grubwick the Unwashed (zombie) |
+| 2 | The Lower Tunnels | Damp, mossy tunnels; drowned join in | Old Brinegut (drowned) |
+| 3 | The Red Sun City | Brick and timber village under a red glow; bandits, witches | The Ringmaster (illusioner) |
+| 4 | The Rail Yards | Iron and coal railway works; robbers and husks | The Stationmaster (vindicator) |
+| 5 | The Four Quarters | Four castle quarters of water, sand, ice and fire | The Castellan of Four (piglin brute) |
+| 6 | The Overgrown City | A jungle-swallowed city full of hunters | The Grand Huntmaster (pillager) |
+| 7 | The Glass Maze | A bright fairytale maze of glass | The Glass Witch (witch) |
+| 8 | The Haunted Replica | A pale, ghostly copy of a home town | The Collector (evoker) |
+| 9 | The War Funnel | Blood-red fortress streets of rival armies | The Warlord (vindicator) |
+| 10 | The Speedway | Asphalt and hazard stripes; ravagers on the loose | The Derby Champion (ravager) |
+| 11 | The Parade Grounds | Gaudy parade floats and an arena | The Parade Beast (zoglin) |
+| 12 | The Proving Halls | Golden halls where the gods hold their games | The Bored God (blaze) |
+| 13 | The Drowned Archive | Flooded library | The Head Archivist (evoker) |
+| 14 | The Frost Vault | Ice and packed snow | The Pale Warden (stray) |
+| 15 | The Echoing Deep | Deepslate and sculk | The Howling Hush (breeze) |
+| 16 | The Furnace | Blackstone and magma | The Cinder Baron (wither skeleton) |
+| 17 | The Gilded Court | Gold and quartz | Duchess Gorehoof (zoglin) |
+| 18 | The Hollow | The end of the dungeon | The Hollow King (ravager) |
+
+Floors 13 to 18 haven't been written in the books yet, so those are our own.
 
 Monsters get about 25% more health and 10% more damage with every floor. Guardians get much
 tougher: Grubwick has 100 health on floor 1, and the Hollow King has 780 on floor 18.
@@ -136,18 +164,20 @@ to trade.
 
 ### The Quartermaster (buy)
 
-His stock grows the deeper you are:
+His stock grows the deeper you are. Armour comes as **full sets** (helmet, chestplate,
+leggings and boots, each sold separately).
 
-| Floors | Weapons and armour | Other |
-| --- | --- | --- |
-| all | copper sword (4), copper spear (5), iron sword (8), shield (8), bow (10), crossbow (12) | bread, beef, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, Bronze (15) and Silver (40) loot boxes, Locker Deeds, Bedroll, Alchemy Table (25) |
-| 2+ | | Mana Draught (8) |
-| 3+ | iron axe, iron spear, iron armour (6–12), spectral arrows | splash healing, Fire Jugs |
-| 4+ | trident (30) | Totem of Undying (64) |
-| 5+ | diamond sword, axe and spear (22–24), Power II bow, Multishot crossbow, diamond armour (20–32) | strength potion, Sticky Lobbers, Gold Loot Box (100) |
-| 7+ | | Fuse Sticks |
-| 9+ | Sharpness III diamond sword (40), mace (48), netherite sword (80), Protection II diamond chestplate (48) | |
-| 12+ | netherite chestplate (100) | Platinum Loot Box (128) |
+| Floors | Armour | Weapons | Other |
+| --- | --- | --- | --- |
+| all | leather and copper sets | stone, copper and iron swords, copper spear, shield, bow, crossbow | food, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, loot boxes, Locker Deeds, Bedroll, all four safe-room tables |
+| 2+ | chainmail set | | Mana Draught |
+| 3+ | iron set, turtle helmet | iron axe, iron spear, Power I bow, spectral arrows | splash healing, Fire Jugs |
+| 4+ | Unbreaking III shield | trident | Totem of Undying |
+| 5+ | diamond set | diamond sword, axe and spear, Power II bow, Multishot crossbow | strength potion, Sticky Lobbers, Gold Loot Box |
+| 7+ | Protection II diamond set | | Fuse Sticks |
+| 9+ | netherite helmet and boots | Sharpness III diamond sword, mace, netherite sword and spear, Loyalty trident | |
+| 12+ | netherite chestplate and leggings | | Platinum Loot Box |
+| 15+ | Protection III netherite chestplate | | |
 
 Prices over 64 emeralds take two stacks in the trade window.
 
@@ -172,6 +202,62 @@ trade them with villagers or craft an emerald block in your own world.
 - **Bedroll (20 emeralds):** unpacks itself for good the moment you buy it. After that, when you die
   you respawn in the **last start or safe room you walked through** on that floor, instead of the
   start room. Pair it with the locker: die, and wake up next to your backup gear.
+
+## Safe-room tables
+
+In the books, crawlers buy crafting tables for their personal space, and each table gets better
+as they go deeper. Here you buy them from the Quartermaster. Like the locker, a table **installs
+itself** the moment you buy it (buy one twice and you get your emeralds back). You use it at its
+block in **any start or safe room**: right-click the block, and a menu appears in chat. Click a
+green line to make it.
+
+Every table starts at **level 1** and goes up **one level every floor you clear**, to level 5.
+Higher levels unlock more recipes and make what the table makes better. Your table levels are in
+your Crawler's Journal.
+
+| Table | Price | Block in safe rooms | What it does |
+| --- | --- | --- | --- |
+| **Alchemy Table** | 25 | brewing stand | Brews potions from monster parts (see [Alchemy](#alchemy-brewing-potions)) |
+| **Sapper's Table** | 30 | fletching table | Packs bombs from parts, more per batch at higher levels, and makes **every bomb you throw 8% stronger per level** |
+| **Armorer's Table** | 35 | smithing table | **Repairs** the item in your hand and **reinforces** it with an enchantment |
+| **Kitchen** | 20 | smoker | Cooks monster drops into **meals that give buffs** |
+
+### Sapper's Table
+
+| Bombs | Parts | Table level |
+| --- | --- | --- |
+| Lobber Bombs | 2 gunpowder, 2 iron nuggets | 1 |
+| Smoke Curtains | 1 coal, 1 paper, 1 string | 1 |
+| Fire Jugs | 1 glass bottle, 1 coal, 1 gunpowder | 2 |
+| Sticky Lobbers | 1 slime ball, 2 gunpowder | 3 |
+| Fuse Sticks | 3 gunpowder, 1 string, 1 paper | 4 |
+
+A batch is 2 bombs at level 1 and 2, 3 at level 3 and 4, and 4 at level 5 (one fewer for Fuse
+Sticks). Packing bombs also trains Explosives Handling.
+
+### Armorer's Table
+
+Hold the item in your main hand, then right-click the smithing table.
+
+- **Repair** fixes all the damage. It costs 3 emeralds at level 1, 2 at level 2, 1 at level 3, and
+  is free from level 4.
+- **Reinforce** adds one level of an enchantment: **Protection** on armour, **Sharpness** on
+  swords, axes and spears, **Power** on bows, **Quick Charge** on crossbows, **Impaling** on
+  tridents, **Density** on maces, **Unbreaking** on shields. The table can go as high as its own
+  level (a level 3 table up to Protection III). Each level costs 6 emeralds and 3 iron nuggets
+  per level: Sharpness 2 costs 12 emeralds and 6 nuggets.
+
+### Kitchen
+
+| Meal | Parts | Table level | What it does |
+| --- | --- | --- | --- |
+| Goblin Jerky | 3 rotten flesh | 1 | Good food from rotten flesh, without the sickness |
+| Bone Broth | 3 bones | 1 | Regeneration and an extra heart |
+| Crawler's Breakfast | 2 rotten flesh, 1 spider eye, 1 bread | 2 | Strength and Speed for a minute |
+| Spicy Spider Skewer | 2 spider eyes, 1 string, 1 coal | 3 | Fire Resistance, Haste and Night Vision |
+| Safe Room Feast | 4 rotten flesh, 2 bones, 1 spider eye | 4 | Resistance, Regeneration and two extra hearts for two minutes |
+
+Meals can be eaten even when you're full, and the buffs last 25% longer per table level.
 
 ## Alchemy: brewing potions
 
@@ -275,6 +361,49 @@ Smoke Bomb 8.
   and a **Stairwell Map**: a compass that points at the floor's stairwell. The map disappears when
   you leave the floor.
 - **Guardians** are the floor bosses on the stairwell, as before.
+
+### Custom monsters
+
+Besides each floor's normal mobs, the dungeon has its own monsters: Tunnel Goblins, Goblin
+Sappers that blow up when they die, Plague Shamblers that poison you, Hive Mothers that call in
+spiders, Clockwork Knights and more. Type `/crawl monsters` for the full list with descriptions.
+You can **make your own** without any programming: see [MONSTERS.md](MONSTERS.md).
+
+## Companions
+
+Each crawler can bring up to **two companions** who follow you through the dungeon and fight for
+you. They can't die, and they catch up with you if they get left behind.
+
+- A **fighter** looks like a player, carries a sword that gets better each floor, and attacks
+  monsters near you.
+- A **cat** follows you and casts a magic bolt at a nearby monster every few seconds.
+
+| Command | What it does |
+| --- | --- |
+| `/crawl companion add fighter <name>` | Add a fighter called `<name>` |
+| `/crawl companion add cat <name>` | Add a cat called `<name>` |
+| `/crawl companion skin <name> <skin>` | Change its look: a player's skin (`player:Notch`), your own picture (`texture:knight`) or a cat coat (`persian`) |
+| `/crawl companion remove <name>` | Send it home |
+| `/crawl companion` | List your companions |
+
+Name them whatever you like (a fan favourite, a pet, a friend). Use quotes for names with
+spaces in the skin command: `/crawl companion skin "Sir Bonk" player:Notch`. To draw your own
+skins, see [SKINS.md](SKINS.md).
+
+Companions don't earn XP or loot of their own.
+
+## Your Crawler's Journal
+
+Everyone gets a **Crawler's Journal** (a book) when they enter. Open it (right-click) to see:
+
+- a summary: level, XP, deepest floor, wins, kills, rooms cleared;
+- your **stats**, skills and table levels;
+- **level by level**: the floor you were on and the date for every level you've reached, and
+  your stats at that point;
+- **floor by floor**: how often you've cleared each floor, your fastest time and most kills;
+- your spells and achievements.
+
+It updates every time you open it. Lost it? `/crawl journal` gives you a new one.
 
 ## Followers and sponsors
 

@@ -284,6 +284,13 @@ public final class Loot {
         return offers;
     }
 
+    private static void armourSet(MerchantOffers offers, Item head, Item chest, Item legs, Item feet, int ph, int pc, int pl, int pf) {
+        offers.add(offer(ph, new ItemStack(head)));
+        offers.add(offer(pc, new ItemStack(chest)));
+        offers.add(offer(pl, new ItemStack(legs)));
+        offers.add(offer(pf, new ItemStack(feet)));
+    }
+
     /** A trade for more than 64 emeralds uses both cost slots. */
     private static MerchantOffer offer2(int price, ItemStack result) {
         if (price <= 64) return offer(price, result);
@@ -299,57 +306,89 @@ public final class Loot {
         MerchantOffers offers = new MerchantOffers();
         // Supplies
         offers.add(offer(2, new ItemStack(Items.BREAD, 4)));
+        offers.add(offer(3, new ItemStack(Items.COOKED_CHICKEN, 4)));
         offers.add(offer(4, new ItemStack(Items.COOKED_BEEF, 4)));
+        if (floor >= 3) offers.add(offer(6, new ItemStack(Items.GOLDEN_CARROT, 6)));
         offers.add(offer(4, new ItemStack(Items.ARROW, 16)));
+        if (floor >= 3) offers.add(offer(6, new ItemStack(Items.SPECTRAL_ARROW, 16)));
         offers.add(offer(6, potion(Potions.HEALING, false)));
+        if (floor >= 3) offers.add(offer(10, potion(Potions.HEALING, true)));
+        if (floor >= 4) offers.add(offer(10, potion(Potions.REGENERATION, false)));
+        if (floor >= 5) offers.add(offer(12, potion(Potions.STRENGTH, false)));
+        if (floor >= 5) offers.add(offer(10, potion(Potions.SWIFTNESS, false)));
         offers.add(offer(12, new ItemStack(Items.GOLDEN_APPLE)));
-        offers.addAll(Bombs.shopOffers(floor));
+        if (floor >= 4) offers.add(offer(64, new ItemStack(Items.TOTEM_OF_UNDYING)));
+
+        // Armour: a full set of every tier, getting better the deeper you go
+        armourSet(offers, Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS, 2, 3, 3, 2);
+        armourSet(offers, Items.COPPER_HELMET, Items.COPPER_CHESTPLATE, Items.COPPER_LEGGINGS, Items.COPPER_BOOTS, 4, 7, 6, 4);
+        offers.add(offer(8, new ItemStack(Items.SHIELD)));
+        if (floor >= 2) {
+            armourSet(offers, Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS, 5, 9, 8, 5);
+        }
+        if (floor >= 3) {
+            armourSet(offers, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS, 7, 12, 10, 6);
+            offers.add(offer(10, new ItemStack(Items.TURTLE_HELMET)));
+        }
+        if (floor >= 4) offers.add(offer(14, ench(world, Items.SHIELD, Enchantments.UNBREAKING, 3)));
+        if (floor >= 5) {
+            armourSet(offers, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, 20, 32, 28, 20);
+        }
+        if (floor >= 7) {
+            offers.add(offer(32, ench(world, Items.DIAMOND_HELMET, Enchantments.PROTECTION, 2)));
+            offers.add(offer(48, ench(world, Items.DIAMOND_CHESTPLATE, Enchantments.PROTECTION, 2)));
+            offers.add(offer(42, ench(world, Items.DIAMOND_LEGGINGS, Enchantments.PROTECTION, 2)));
+            offers.add(offer(32, ench(world, Items.DIAMOND_BOOTS, Enchantments.PROTECTION, 2)));
+        }
+        if (floor >= 9) {
+            offers.add(offer(50, new ItemStack(Items.NETHERITE_HELMET)));
+            offers.add(offer(50, new ItemStack(Items.NETHERITE_BOOTS)));
+        }
+        if (floor >= 12) {
+            offers.add(offer2(100, new ItemStack(Items.NETHERITE_CHESTPLATE)));
+            offers.add(offer2(90, new ItemStack(Items.NETHERITE_LEGGINGS)));
+        }
+        if (floor >= 15) {
+            offers.add(offer2(120, ench(world, Items.NETHERITE_CHESTPLATE, Enchantments.PROTECTION, 3)));
+        }
+
         // Weapons, cheapest first
+        offers.add(offer(2, new ItemStack(Items.STONE_SWORD)));
+        offers.add(offer(2, new ItemStack(Items.STONE_AXE)));
         offers.add(offer(4, new ItemStack(Items.COPPER_SWORD)));
         offers.add(offer(5, new ItemStack(Items.COPPER_SPEAR)));
         offers.add(offer(8, new ItemStack(Items.IRON_SWORD)));
-        offers.add(offer(8, new ItemStack(Items.SHIELD)));
         offers.add(offer(10, new ItemStack(Items.BOW)));
         offers.add(offer(12, new ItemStack(Items.CROSSBOW)));
         if (floor >= 3) {
             offers.add(offer(10, new ItemStack(Items.IRON_AXE)));
             offers.add(offer(10, new ItemStack(Items.IRON_SPEAR)));
-            offers.add(offer(6, new ItemStack(Items.SPECTRAL_ARROW, 16)));
-            offers.add(offer(7, new ItemStack(Items.IRON_HELMET)));
-            offers.add(offer(12, new ItemStack(Items.IRON_CHESTPLATE)));
-            offers.add(offer(10, new ItemStack(Items.IRON_LEGGINGS)));
-            offers.add(offer(6, new ItemStack(Items.IRON_BOOTS)));
-            offers.add(offer(10, potion(Potions.HEALING, true)));
+            offers.add(offer(14, ench(world, Items.BOW, Enchantments.POWER, 1)));
         }
-        if (floor >= 4) {
-            offers.add(offer(30, new ItemStack(Items.TRIDENT)));
-            offers.add(offer(64, new ItemStack(Items.TOTEM_OF_UNDYING)));
-        }
+        if (floor >= 4) offers.add(offer(30, new ItemStack(Items.TRIDENT)));
         if (floor >= 5) {
             offers.add(offer(24, new ItemStack(Items.DIAMOND_SWORD)));
             offers.add(offer(22, new ItemStack(Items.DIAMOND_AXE)));
             offers.add(offer(24, new ItemStack(Items.DIAMOND_SPEAR)));
             offers.add(offer(18, ench(world, Items.BOW, Enchantments.POWER, 2)));
             offers.add(offer(20, ench(world, Items.CROSSBOW, Enchantments.MULTISHOT, 1)));
-            offers.add(offer(20, new ItemStack(Items.DIAMOND_HELMET)));
-            offers.add(offer(32, new ItemStack(Items.DIAMOND_CHESTPLATE)));
-            offers.add(offer(28, new ItemStack(Items.DIAMOND_LEGGINGS)));
-            offers.add(offer(20, new ItemStack(Items.DIAMOND_BOOTS)));
-            offers.add(offer(12, potion(Potions.STRENGTH, false)));
+            offers.add(offer(18, ench(world, Items.CROSSBOW, Enchantments.QUICK_CHARGE, 2)));
         }
         if (floor >= 9) {
             offers.add(offer(40, ench(world, Items.DIAMOND_SWORD, Enchantments.SHARPNESS, 3)));
             offers.add(offer(48, new ItemStack(Items.MACE)));
             offers.add(offer2(80, new ItemStack(Items.NETHERITE_SWORD)));
-            offers.add(offer(48, ench(world, Items.DIAMOND_CHESTPLATE, Enchantments.PROTECTION, 2)));
+            offers.add(offer2(80, new ItemStack(Items.NETHERITE_SPEAR)));
+            offers.add(offer(44, ench(world, Items.TRIDENT, Enchantments.LOYALTY, 3)));
         }
-        if (floor >= 12) offers.add(offer2(100, new ItemStack(Items.NETHERITE_CHESTPLATE)));
+        offers.addAll(Bombs.shopOffers(floor));
         // For your personal space in safe rooms
         offers.add(offer(15, Locker.deed(1)));
         offers.add(offer(40, Locker.deed(2)));
         offers.add(offer(90, Locker.deed(3)));
         offers.add(offer(20, Locker.bedroll()));
         offers.add(offer(25, Alchemy.kit()));
+        for (Workshop.Table t : Workshop.Table.values()) offers.add(offer(t.price, Workshop.item(t)));
         if (floor >= 2) offers.add(offer(8, Alchemy.manaDraught()));
         // Loot boxes
         offers.add(offer(15, box(Tier.BRONZE)));

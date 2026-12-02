@@ -11,9 +11,12 @@ Overseer comments on your performance.
 
 ## What's in it
 
-- **18 floors, 9 themes** (The Cellars, The Mossworks, The Foundry, The Furnace, The Frost Vault,
-  The Drowned Archive, The Gilded Court, The Echoing Deep, The Hollow). Floors get bigger (9 rooms
-  up to 36) and monsters get tougher as you go down.
+- **18 floors, each with its own theme**, modelled on the floors in the books: the Training
+  Tunnels, the Red Sun City, the Rail Yards, the Four Quarters, the Overgrown City, the Glass Maze,
+  the Haunted Replica, the War Funnel, the Speedway, the Parade Grounds, the Proving Halls and six
+  deeper floors of our own. Each has its own blocks, monsters and named guardian, and the tutorial
+  floors' safe rooms have a checkered diner floor. Floors get bigger (9 rooms up to 36) and
+  monsters tougher as you go down.
 - **Race and class on floor 3**: six races that change your size, title, particle trail and
   stats, and six classes with starting gear and a spell each. Change your mind up to twice on
   floor 3; after that it's locked for the run.
@@ -39,6 +42,15 @@ Overseer comments on your performance.
   sponsors who send gifts.
 - **Elites and district bosses**: titled elite monsters, and named mini-bosses that drop a map to
   the stairs. Every monster shows a health bar.
+- **Safe-room tables**: buy a Sapper's Table (bombs, stronger blasts), an Armorer's Table (repair
+  and enchant your gear), a Kitchen (buff meals from monster drops) and an Alchemy Table. Each
+  levels up with every floor you clear.
+- **Companions**: bring up to two companions, a fighter and/or a spell-casting cat. Name them and
+  give them any skin ([SKINS.md](SKINS.md)).
+- **Crawler's Journal**: a book with your progress level by level and floor by floor.
+- **Custom monsters**: goblins, sappers, shamblers, clockwork knights and more, defined in simple
+  JSON files. Add your own without programming ([MONSTERS.md](MONSTERS.md)).
+- **A bigger Quartermaster**: full armour sets from leather to netherite, and more weapons.
 - **Alchemy**: buy an Alchemy Table and brew potions (healing, strength, mana and more) from
   monster parts at the brewing stand in safe rooms.
 - **Personal space**: a Pawnbroker who buys your spare gear, a personal locker that keeps items
@@ -96,7 +108,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.6.1.jar`](downloads/dungeon-crawl-0.6.1.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.7.0.jar`](downloads/dungeon-crawl-0.7.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -154,7 +166,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.6.1.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.7.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
@@ -249,6 +261,10 @@ the full player guide.
 | `/crawl stat <stat> [points]` | Spends stat points, in a start or safe room |
 | `/crawl hud` | Turns the side panel on or off |
 | `/crawl alchemy` / `/crawl brew <potion>` | Brews potions (needs an Alchemy Table, in a start or safe room) |
+| `/crawl workshop <sapper/armorer/kitchen>` | Uses one of your safe-room tables (or right-click its block in a safe room) |
+| `/crawl journal` | Gives you your Crawler's Journal |
+| `/crawl companion [add/skin/remove]` | Lists, adds, dresses or removes your companions |
+| `/crawl monsters` | Lists every custom monster the dungeon knows |
 | `/crawl version` | Shows which version of the mod is running |
 | `/crawl status` | Shows every run in progress (and saved runs waiting to continue) |
 | `/crawl box <tier>` | Operators only: gives a loot box |

@@ -279,7 +279,12 @@ public final class Floor {
                 for (int x = 0; x < ROOM; x++) {
                     for (int z = 0; z < ROOM; z++) {
                         boolean edge = x == 0 || z == 0 || x == ROOM - 1 || z == ROOM - 1;
-                        set(pos, ox + x, BASE_Y, oz + z, ground(room));
+                        if (room.isHaven() && theme.dinerSafeRooms()) {
+                            // Diner-style checkerboard floor in the early safe rooms.
+                            set(pos, ox + x, BASE_Y, oz + z, ((x + z) % 2 == 0 ? Blocks.CONCRETE.red() : Blocks.CONCRETE.white()).defaultBlockState());
+                        } else {
+                            set(pos, ox + x, BASE_Y, oz + z, ground(room));
+                        }
                         set(pos, ox + x, top, oz + z, wall());
                         for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + x, y, oz + z, edge ? wall() : air);
                     }
@@ -297,6 +302,10 @@ public final class Floor {
                     set(pos, ox + 8, BASE_Y + 1, oz + 4, Blocks.CRAFTING_TABLE.defaultBlockState());
                     set(pos, ox + 8, BASE_Y + 1, oz + 12, Blocks.BARREL.defaultBlockState());
                     set(pos, ox + 5, BASE_Y + 1, oz + 4, Blocks.BREWING_STAND.defaultBlockState());
+                    // The other safe-room tables you can buy: sapper's bench, armorer's table and kitchen.
+                    set(pos, ox + 11, BASE_Y + 1, oz + 4, Blocks.FLETCHING_TABLE.defaultBlockState());
+                    set(pos, ox + 5, BASE_Y + 1, oz + 12, Blocks.SMITHING_TABLE.defaultBlockState());
+                    set(pos, ox + 11, BASE_Y + 1, oz + 12, Blocks.SMOKER.defaultBlockState());
                 } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
                     BlockState pillar = theme.pillar.defaultBlockState();
                     for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {
@@ -423,6 +432,10 @@ public final class Floor {
 
         if (age % 20 == 0) {
             unstickClimbers();
+            for (UUID id : mobRooms.keySet()) {
+                Mob mob = loaded(id);
+                if (mob != null) Monsters.tickSummoner(mob, level, age);
+            }
             recentlyHurt.entrySet().removeIf(e -> {
                 if (age - e.getValue() < 200) return false;
                 Mob mob = loaded(e.getKey());
@@ -644,7 +657,14 @@ public final class Floor {
     }
 
     private Mob spawnMob(Room room, EntityType<? extends Mob> type, ServerPlayer trigger, boolean isBoss, int party, Kind kind) {
-        Mob mob = type.create(level, EntitySpawnReason.EVENT);
+        // Some ordinary monsters come from the JSON monster list (see MONSTERS.md) instead of the theme's own mobs.
+        Monsters.Def def = null;
+        if ((kind == Kind.NORMAL || kind == Kind.ELITE) && rng.nextInt(100) < 40) def = Monsters.pick(number, theme.name(), rng);
+        Mob mob = def != null ? Monsters.create(def, level) : null;
+        if (mob == null) {
+            def = null;
+            mob = type.create(level, EntitySpawnReason.EVENT);
+        }
         if (mob == null) return null;
         BlockPos spot = isBoss ? room.center() : spawnSpot(room, trigger);
         mob.snapTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, rng.nextFloat() * 360f, 0f);
@@ -700,9 +720,10 @@ public final class Floor {
                 name.append(Component.literal("Elite " + title + " ").withStyle(ChatFormatting.GOLD));
                 mob.setCustomNameVisible(true);
             }
-            name.append(type.getDescription().copy().withColor(theme.color));
+            name.append(def != null ? Component.literal(def.name).withColor(Monsters.color(def)) : type.getDescription().copy().withColor(theme.color));
             baseNames.put(mob.getUUID(), name);
         }
+        if (def != null) Monsters.apply(mob, def);
         mob.setHealth(mob.getMaxHealth());
         updateHealthName(mob);
 
@@ -776,6 +797,7 @@ public final class Floor {
             int coins = wasBoss ? 10 + 5 * number : district ? 6 + 3 * number : 1 + number / 3;
             entity.spawnAtLocation(level, Loot.coins(elite ? coins * 3 : coins));
         }
+        Monsters.onDeath(entity, level, number, rng);
         // Bomb parts: monsters carry odds and ends.
         if (elite || district || rng.nextInt(100) < 35) entity.spawnAtLocation(level, Bombs.randomPart(rng));
         run.onKill(this, entity, source, wasBoss);

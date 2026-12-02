@@ -48,11 +48,22 @@ public final class Store {
         /** Owns an Alchemy Table: can brew potions at the brewing stand in safe rooms. */
         public boolean alchemy;
         public int potionsBrewed;
+        /** Safe-room tables you own (sapper, armorer, kitchen) and their level, 1 to 5. */
+        public Map<String, Integer> tables = new HashMap<>();
+        public int tableUses;
         /** Show the side panel in the dungeon. */
         public boolean hud = true;
 
         /** Explosives Handling skill experience. */
         public int explosivesXp;
+
+        /** Companions that fight alongside you in the dungeon. */
+        public List<CompanionDef> companions = new ArrayList<>();
+
+        /** When each crawler level was reached, for the journal. */
+        public List<LevelUp> levelHistory = new ArrayList<>();
+        /** Best results per floor number, for the journal. */
+        public Map<String, FloorRecord> floorRecords = new HashMap<>();
 
         /** Vanilla experience, set aside while the XP bar shows mana. */
         public int returnXpLevel;
@@ -80,6 +91,26 @@ public final class Store {
         public int xpForNextLevel() {
             return (int) (40 * Math.pow(level, 1.5)) + 20;
         }
+    }
+
+    /** A companion: what kind, its name, and its look (see SKINS.md). */
+    public static final class CompanionDef {
+        public String type;
+        public String name;
+        public String skin = "";
+    }
+
+    public static final class LevelUp {
+        public int level;
+        public int floor;
+        public String date;
+        public int str, con, dex, intel, cha;
+    }
+
+    public static final class FloorRecord {
+        public int timesCleared;
+        public int bestSeconds;
+        public int mostKills;
     }
 
     /** A crawler's place in a paused run. */
@@ -165,6 +196,10 @@ public final class Store {
         if (data.learnedSpells == null) data.learnedSpells = new HashSet<>();
         if (data.spellCasts == null) data.spellCasts = new HashMap<>();
         if (data.locker == null) data.locker = new ArrayList<>();
+        if (data.levelHistory == null) data.levelHistory = new ArrayList<>();
+        if (data.companions == null) data.companions = new ArrayList<>();
+        if (data.floorRecords == null) data.floorRecords = new HashMap<>();
+        if (data.tables == null) data.tables = new HashMap<>();
         return data;
     }
 
