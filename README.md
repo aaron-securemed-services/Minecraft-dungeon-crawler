@@ -113,17 +113,89 @@ survive.
 
 ### Playing with friends
 
-Every friend installs the same things (steps 1 to 5). Then:
+#### In the same house (same Wi-Fi)
 
-- **On the same Wi-Fi:** the host opens their world, presses **Esc → Open to LAN**, turns
-  **Allow Commands** on and clicks **Start LAN World**. Friends choose **Multiplayer** on the
-  title screen; the world shows up in the list after a few seconds.
-- **From different houses:** Open to LAN doesn't reach across the internet. You need a Minecraft
-  server running Fabric 26.3 with Fabric API and this mod in its `mods` folder (a paid Minecraft
-  server host works, as does a spare computer with port forwarding).
+Everyone on the same home network can play together with no server and nothing extra to buy.
+One computer hosts the world and the others join it. Macs and Windows PCs can mix freely.
 
-Once everyone is in the world, one player types `/crawl party` and everyone who isn't already in a
-crawl comes along. Anyone who joins the world later types `/crawl join`.
+**Before you start**
+
+- **Each player needs their own Minecraft: Java Edition account.** One account can't be signed in
+  on two computers at the same time.
+- **All computers must be on the same Wi-Fi**, not a guest network.
+- **Pick the fastest computer as the host.** It runs the dungeon for everyone.
+
+**1. Set up every computer**
+
+Each computer does steps 1 to 5 above. The differences between Mac and Windows:
+
+| | Mac | Windows |
+| --- | --- | --- |
+| Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
+| Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
+| Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.3.0.jar` | the same two files |
+
+**Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
+version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
+`mods` folder to the others with AirDrop, a USB stick or a shared folder.
+
+Each player then starts the game with **fabric-loader-26.3** and checks that the title screen
+says **Minecraft 26.3 (Modded)** in the bottom-left corner.
+
+**2. The host opens the world**
+
+1. Open the world in **Singleplayer**. Make sure its difficulty isn't Peaceful.
+2. Press **Esc → Open to LAN**.
+3. Turn **Allow Commands** on and click **Start LAN World**.
+4. If the computer asks whether Java may accept incoming network connections, click **Allow**.
+   On Windows, tick **Private networks** and click **Allow**. If you deny it, nobody can join.
+5. Chat shows a message like *Local game hosted on port 51234*. Note the number.
+
+**3. Everyone else joins**
+
+1. On the title screen, click **Multiplayer**.
+2. After a few seconds, a **LAN World** entry with the host's name appears at the bottom of the
+   list. Double-click it.
+3. If it doesn't appear, click **Direct Connection** and type the host's IP address, a colon and
+   the port, for example `192.168.1.23:51234`. To find the host's IP address:
+   - **Mac:** **System Settings → Wi-Fi → Details…** next to the network → **IP Address**.
+   - **Windows:** **Settings → Network & internet → Wi-Fi →** the network's properties →
+     **IPv4 address**.
+
+**4. Start the crawl together**
+
+Once everyone is standing in the world, one player (usually the host) types `/crawl party`, and
+everyone who isn't already in a crawl goes into the same dungeon. Anyone who joins later, or
+dropped out, types `/crawl join`. When you're done, `/crawl leave` sends a player home, or
+`/crawl stop` from the player who started it ends the crawl for everyone.
+
+Party crawls give each player 3 lives. A player who runs out becomes a ghost and comes back on the
+next floor, and the run only ends if everyone is dead at once. Monsters and guardians get tougher
+for every extra player, and party members can't hurt each other.
+
+**If players can't connect**
+
+| Problem | Fix |
+| --- | --- |
+| "Incompatible mods" or a version error when joining | That computer's `mods` folder doesn't match the host's. Compare the file names and copy the host's files over. |
+| The LAN world never shows up, and Direct Connection fails | Check everyone is on the same Wi-Fi (not a guest network). On a Mac host, check **System Settings → Network → Firewall** isn't blocking Java; on a Windows host, allow Java through **Windows Security → Firewall & network protection → Allow an app through firewall**. |
+| "Failed to log in" or "Invalid session" | Each player needs their own Minecraft account signed in to the launcher. |
+
+#### From different houses
+
+Open to LAN doesn't reach across the internet. You have three options:
+
+- **A free "LAN over the internet" mod**, such as e4mc or Essential, which gives the host an
+  address to send to friends. Check on Modrinth that it has a version for 26.3, and put it in
+  every player's `mods` folder. This hasn't been tested with Dungeon Crawl yet.
+- **A paid Minecraft server host that offers Fabric.** Upload Fabric API and this mod to the
+  server's `mods` folder.
+- **A computer at home running a server**, with port forwarding set up on the router.
+
+Minecraft Realms can't be used: Java Edition Realms don't run Fabric mods.
+
+#### Do friends need the mod installed?
 
 The mod runs on the host's side and only uses normal Minecraft blocks, items and monsters, so in
 theory friends could join without installing it. That hasn't been tested, so installing it on
