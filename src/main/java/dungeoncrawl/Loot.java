@@ -349,6 +349,8 @@ public final class Loot {
         offers.add(offer(40, Locker.deed(2)));
         offers.add(offer(90, Locker.deed(3)));
         offers.add(offer(20, Locker.bedroll()));
+        offers.add(offer(25, Alchemy.kit()));
+        if (floor >= 2) offers.add(offer(8, Alchemy.manaDraught()));
         // Loot boxes
         offers.add(offer(15, box(Tier.BRONZE)));
         offers.add(offer(40, box(Tier.SILVER)));

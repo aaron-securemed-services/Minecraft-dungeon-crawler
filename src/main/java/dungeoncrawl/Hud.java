@@ -31,6 +31,8 @@ public final class Hud {
     private Hud() {}
 
     private static final String OBJECTIVE = "dc_hud";
+    /** Characters per line. The panel is as wide as its longest line, so this keeps it narrow. */
+    static final int WIDTH = 24;
     private static final Scoreboard DUMMY_BOARD = new Scoreboard();
     private static final Map<UUID, Integer> shownLines = new HashMap<>();
 
@@ -79,27 +81,32 @@ public final class Hud {
             int secs = Math.max(0, f.ticksLeft / 20);
             out.add(kv("Collapse", Floor.clock(secs), secs <= 60 ? ChatFormatting.RED : ChatFormatting.WHITE));
             out.add(kv("Rooms", f.clearedRooms() + "/" + f.combatRooms(), ChatFormatting.WHITE));
-            out.add(kv("Stairs", f.stairsOpen ? "OPEN" : "guardian alive", f.stairsOpen ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY));
+            int left = Math.max(0, f.totalMonsters - f.monstersKilled);
+            out.add(kv("Monsters", left + " left of " + f.totalMonsters, left == 0 ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+            out.add(kv("Stairs", f.stairsOpen ? "OPEN" : "locked", f.stairsOpen ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY));
         }
         out.add(m.ghost ? kv("Lives", "ghost", ChatFormatting.DARK_GRAY)
                 : kv("Lives", "♥".repeat(Math.max(0, m.lives)), m.lives > 1 ? ChatFormatting.RED : ChatFormatting.DARK_RED));
         out.add(kv("Mana", (int) m.mana + "/" + (int) Stats.maxMana(d), ChatFormatting.AQUA));
-        out.add(kv("Level", d.level + "  (" + d.xp + "/" + d.xpForNextLevel() + ")", ChatFormatting.GREEN));
+        out.add(kv("Level", d.level + " (" + d.xp + "/" + d.xpForNextLevel() + ")", ChatFormatting.GREEN));
         out.add(kv("Followers", Fans.compact(d.followers), ChatFormatting.LIGHT_PURPLE));
-        if (d.unspentPoints() > 0 && m.floor >= Persona.PICK_FLOOR) out.add(kv("Stat points", d.unspentPoints() + " (/crawl stats)", ChatFormatting.GOLD));
+        if (d.unspentPoints() > 0 && m.floor >= Persona.PICK_FLOOR) out.add(kv("Points", d.unspentPoints() + " to spend", ChatFormatting.GOLD));
 
         ItemStack held = player.getMainHandItem();
         if (!held.isEmpty()) {
             out.add(Component.literal(" "));
-            MutableComponent name = held.getHoverName().copy();
-            out.add(Component.literal("» ").withStyle(ChatFormatting.DARK_GRAY).append(name));
+            String name = held.getHoverName().getString();
+            if (name.length() > WIDTH) name = name.substring(0, WIDTH - 1) + "…";
+            out.add(Component.literal("» " + name).withStyle(ChatFormatting.WHITE));
             List<String> text = describeHeld(held);
             int room = 15 - out.size();
             List<String> wrapped = new ArrayList<>();
-            for (String t : text) wrapped.addAll(ItemInfo.wrap(t, 30));
-            for (int i = 0; i < wrapped.size() && i < room; i++) {
-                out.add(Component.literal(wrapped.get(i)).withStyle(ChatFormatting.GRAY));
+            for (String t : text) wrapped.addAll(ItemInfo.wrap(t, WIDTH));
+            if (wrapped.size() > room) {
+                wrapped = new ArrayList<>(wrapped.subList(0, Math.max(0, room)));
+                if (!wrapped.isEmpty()) wrapped.set(wrapped.size() - 1, wrapped.get(wrapped.size() - 1) + "…");
             }
+            for (String line : wrapped) out.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
         }
         return out;
     }

@@ -214,8 +214,7 @@ public final class Persona {
     /** Clickable chat menu. Hovering an option explains it; clicking runs the command. */
     public static void showMenu(ServerPlayer player, Run.Member m) {
         player.sendSystemMessage(Component.literal("═══ Choose who you are ═══").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        player.sendSystemMessage(Component.literal("Hover over a name to read about it, click to choose. "
-                + "You can change each choice " + MAX_CHANGES + " times while you are on floor " + PICK_FLOOR + "; after that it is locked for the run.")
+        player.sendSystemMessage(Component.literal("Hover to read, click to pick. " + MAX_CHANGES + " changes each, on floor " + PICK_FLOOR + " only.")
                 .withStyle(ChatFormatting.GRAY));
         MutableComponent races = Component.literal("Race: ").withStyle(ChatFormatting.WHITE);
         for (Race r : Race.values()) races.append(option(r.title, r.color, r.description, "/crawl race " + r.name().toLowerCase())).append(" ");
@@ -226,9 +225,8 @@ public final class Persona {
                     "/crawl class " + c.name().toLowerCase())).append(" ");
         }
         player.sendSystemMessage(classes);
-        player.sendSystemMessage(Component.literal("Now: " + (m.race == null ? "no race" : m.race.title) + ", "
-                + (m.cls == null ? "no class" : m.cls.title)
-                + " · race changes left " + (MAX_CHANGES - m.raceChanges) + ", class changes left " + (MAX_CHANGES - m.classChanges))
+        player.sendSystemMessage(Component.literal("Now: " + (m.race == null ? "no race" : m.race.title) + " " + (m.cls == null ? "/ no class" : m.cls.title)
+                + " · changes left " + (MAX_CHANGES - m.raceChanges) + "/" + (MAX_CHANGES - m.classChanges))
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 
@@ -475,6 +473,33 @@ public final class Persona {
         return at;
     }
 
+    /**
+     * Where Blink Step lands: straight ahead along the floor you're standing on (looking up or down
+     * doesn't matter), as far as you can go up to the range, stopping before walls. Every spot checked
+     * needs solid ground below and room for your whole body, so you can never end up inside a wall, in
+     * the void or under a ceiling. Returns null if there's no room at all.
+     */
+    static Vec3 blinkTarget(ServerPlayer player, double range) {
+        ServerLevel level = (ServerLevel) player.level();
+        double yaw = Math.toRadians(player.getYRot());
+        double dx = -Math.sin(yaw), dz = Math.cos(yaw);
+        double y = Math.floor(player.getY() + 0.01);
+        int height = (int) Math.ceil(player.getBbHeight());
+        Vec3 best = null;
+        for (double d = 1; d <= range; d += 0.5) {
+            double x = player.getX() + dx * d, z = player.getZ() + dz * d;
+            net.minecraft.core.BlockPos feet = net.minecraft.core.BlockPos.containing(x, y, z);
+            boolean clear = true;
+            for (int h = 0; h < Math.max(2, height); h++) {
+                if (!level.getBlockState(feet.above(h)).getCollisionShape(level, feet.above(h)).isEmpty()) clear = false;
+            }
+            if (!clear) break;
+            if (level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty()) continue;
+            best = new Vec3(feet.getX() + 0.5, y, feet.getZ() + 0.5);
+        }
+        return best;
+    }
+
     /** Clockwork Hounds currently out, with the tick they vanish. */
     private static final Map<UUID, Long> hounds = new HashMap<>();
     public static final String SUMMON_TAG = "dungeoncrawl_summon";
@@ -593,9 +618,13 @@ public final class Persona {
                 level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.2f);
             }
             case BLINK_STEP -> {
-                Vec3 to = lookTarget(player, 12);
+                Vec3 to = blinkTarget(player, 12);
+                if (to == null) {
+                    player.sendSystemMessage(Component.literal("No room to blink that way.").withStyle(ChatFormatting.GRAY), true);
+                    return false;
+                }
                 level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1, player.getZ(), 20, 0.3, 0.6, 0.3, 0.05);
-                player.teleportTo(to.x, Math.floor(to.y - player.getEyeHeight() + 0.6), to.z);
+                player.teleportTo(to.x, to.y, to.z);
                 level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.2f);
             }
             case LANTERN -> {

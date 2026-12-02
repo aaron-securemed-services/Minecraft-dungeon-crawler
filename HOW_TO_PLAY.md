@@ -24,6 +24,8 @@ first.
 | `/crawl stats` | Your level, stats (with buttons to spend points), skills, followers, spells and achievements |
 | `/crawl stat <stat> [points]` | Spend stat points, in a start or safe room |
 | `/crawl hud` | Turn the side panel on or off |
+| `/crawl alchemy` / `/crawl brew <potion>` | Brew potions (needs an Alchemy Table, in a start or safe room) |
+| `/crawl version` | Show which version of the mod is running |
 | `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
 
 ## The goal of each floor
@@ -44,7 +46,8 @@ emeralds, XP and loot, but it costs time.
 
 The bar at the top of the screen counts down. The Overseer warns you at 5 minutes, 1 minute and
 30 seconds, and the last 10 seconds count down in red. **When it hits zero the floor collapses,
-and everyone still on it is eliminated**, whatever lives they have left.
+and everyone still on it is eliminated**, whatever lives they have left. That includes anyone
+who is on the death screen or offline at that moment.
 
 Bigger floors get more time:
 
@@ -74,8 +77,10 @@ with a full timer. Lives, race, class and levels are kept; ghosts come back with
 ## Reading the screen
 
 - **Side panel (right of the screen):** your crawler interface. It shows the floor, time left
-  before collapse, rooms cleared, whether the stairs are open, your lives, mana, level and
-  followers, and any stat points waiting to be spent. At the bottom it explains **whatever you're
+  before collapse, rooms cleared, **how many monsters are left on the floor** (for example
+  "Monsters 13 left of 31"), whether the stairs are open, your lives, mana, level and followers,
+  and any stat points waiting to be spent. It gets out of the way while a trade, locker or
+  crafting window is open. At the bottom it explains **whatever you're
   holding**, in short lines, so you don't have to open your inventory to read a description.
   Type **`/crawl hud`** to switch it off or back on. (F1 hides everything, as usual.) With the
   panel off, a one-line summary shows above your hotbar instead.
@@ -85,9 +90,9 @@ with a full timer. Lives, race, class and levels are kept; ghosts come back with
 - **Experience bar:** inside the dungeon it shows your **mana** (the number is how much you have,
   the bar how full it is). Your normal Minecraft experience is put aside and given back when you
   leave.
-- **Health bars over monsters:** every monster shows `■■■■■■■■■■ 14` after its name once it's been
-  hit, green, then yellow, then red. Elites, district bosses and guardians show theirs all the
-  time.
+- **Health bars over monsters:** look at a monster to see its name and health bar,
+  `■■■■■■■■■■ 14`, which goes green, then yellow, then red. Elites, district bosses and guardians
+  show theirs all the time. Traders' names also show when you look at them.
 - **[OVERSEER] messages in chat:** warnings, jokes, recaps between floors, and news about your
   party.
 
@@ -135,7 +140,8 @@ His stock grows the deeper you are:
 
 | Floors | Weapons and armour | Other |
 | --- | --- | --- |
-| all | copper sword (4), copper spear (5), iron sword (8), shield (8), bow (10), crossbow (12) | bread, beef, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, Bronze (15) and Silver (40) loot boxes, Locker Deeds, Bedroll |
+| all | copper sword (4), copper spear (5), iron sword (8), shield (8), bow (10), crossbow (12) | bread, beef, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, Bronze (15) and Silver (40) loot boxes, Locker Deeds, Bedroll, Alchemy Table (25) |
+| 2+ | | Mana Draught (8) |
 | 3+ | iron axe, iron spear, iron armour (6–12), spectral arrows | splash healing, Fire Jugs |
 | 4+ | trident (30) | Totem of Undying (64) |
 | 5+ | diamond sword, axe and spear (22–24), Power II bow, Multishot crossbow, diamond armour (20–32) | strength potion, Sticky Lobbers, Gold Loot Box (100) |
@@ -158,13 +164,39 @@ trade them with villagers or craft an emerald block in your own world.
 
 ## Your personal space: locker and bedroll
 
-- **Locker Deed (15 emeralds):** right-click it to get a **personal locker with 9 slots**. Open it
+- **Locker Deed (15 emeralds):** gives you a **personal locker with 9 slots**. It installs itself
+  the moment you buy it, so it never takes up a slot in your inventory. Open it
   at the **barrel** in any start or safe room. What you put in stays there between floors, deaths
   and runs, so keep a backup weapon and armour in it. **Locker Upgrades** take it to 27 slots (40)
   and then 54 slots (90).
-- **Bedroll (20 emeralds):** right-click it once to unpack it for good. After that, when you die
+- **Bedroll (20 emeralds):** unpacks itself for good the moment you buy it. After that, when you die
   you respawn in the **last start or safe room you walked through** on that floor, instead of the
   start room. Pair it with the locker: die, and wake up next to your backup gear.
+
+## Alchemy: brewing potions
+
+Buy an **Alchemy Table** from the Quartermaster (25 emeralds). It sets itself up the moment you buy
+it. Then right-click the **brewing stand** in any start or safe room (or type `/crawl alchemy`
+while standing in one). A list of potions appears in chat: green ones you have the parts for,
+grey ones you don't. Hover over one to see what it does, and click it to brew.
+
+The parts come from monsters: **rotten flesh** (zombies, husks, drowned), **bones** (skeletons
+and their cousins), **spider eyes and string** (spiders), **blaze powder** (blazes, on The Furnace
+floors), plus **glass bottles** and **gunpowder** (bomb parts and the Quartermaster).
+
+| Potion | Parts | What it does |
+| --- | --- | --- |
+| Healing Potion | 3 rotten flesh, 1 glass bottle | Heals 2 hearts |
+| Splash Healing | 3 rotten flesh, 1 gunpowder, 1 glass bottle | Thrown: heals everyone in the splash |
+| Strong Healing | 4 rotten flesh, 2 bones, 1 glass bottle | Heals 4 hearts |
+| Regeneration | 2 spider eyes, 1 bone, 1 glass bottle | Heals slowly for 45 seconds |
+| Swiftness | 3 string, 1 glass bottle | Faster movement for 3 minutes |
+| Strength | 4 bones, 1 glass bottle | More melee damage for 3 minutes |
+| Night Vision | 1 spider eye, 1 coal, 1 glass bottle | See in the dark |
+| Fire Resistance | 1 blaze powder, 1 coal, 1 glass bottle | Immune to fire |
+| **Mana Draught** | 2 string, 1 spider eye, 1 glass bottle | Right-click to drink: refills 15 mana at once |
+
+Mana Draughts are also sold by the Quartermaster from floor 2.
 
 ## Bombs and crafting
 
@@ -210,7 +242,8 @@ Stats are kept between runs.
 
 ## Spells and spell tomes
 
-Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
+Spells are skills, not loot: **you never drop them when you die**, and they're back in your
+inventory when you respawn. Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
 which turn up in Silver loot boxes and better. Right-click a tome to learn its spell for good:
 from then on its spell item appears in your inventory whenever you're in the dungeon.
 **You can only learn a spell if its mana cost fits in your max mana**, so a big spell may need
@@ -223,7 +256,7 @@ their levels.
 | Tome spell | Mana | Recharge | What it does |
 | --- | --- | --- | --- |
 | **Mending** | 8 | 8 s | Heals you and every crawler within 8 blocks |
-| **Blink Step** | 6 | 6 s | Teleports you up to 12 blocks where you're looking |
+| **Blink Step** | 6 | 6 s | Teleports you up to 12 blocks straight ahead along the floor, stopping before walls and gaps |
 | **Lantern** | 4 | 20 s | Lights up every monster within 32 blocks through walls; you see in the dark |
 | **Dread** | 7 | 12 s | Monsters within 7 blocks panic: pushed away, slowed and weakened |
 | **Frost Storm** | 12 | 10 s | Ice storm where you look: damages and slows every monster within 4 blocks |
@@ -355,7 +388,7 @@ Each achievement is earned once per player and pays out a loot box. `/crawl stat
 you have; the rest show as `???`.
 
 <details>
-<summary>Show all 26 achievements (spoilers)</summary>
+<summary>Show all 27 achievements (spoilers)</summary>
 
 | Achievement | How to earn it | Reward |
 | --- | --- | --- |
@@ -380,6 +413,7 @@ you have; the rest show as `???`.
 | No Way But Down | Reach floor 5 | Gold |
 | Deep End | Reach floor 9 | Platinum |
 | Unlucky Thirteen | Reach floor 13 | Platinum |
+| Questionable Chemistry | Brew your first potion | Bronze |
 | Demolitions Expert | Reach Explosives Handling 5 | Silver |
 | Under New Management | Kill a district boss | Silver |
 | Internet Famous | Reach 1,000 followers | Gold |

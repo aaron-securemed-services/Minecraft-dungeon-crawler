@@ -143,6 +143,7 @@ public class DungeonCrawl implements ModInitializer {
             Bombs.tick(server);
             Persona.tick(server);
             SelfTest.tick(server);
+            Demo.tick();
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -163,6 +164,17 @@ public class DungeonCrawl implements ModInitializer {
             return r == null || !r.isMember(attacker.getUUID());
         });
 
+        // Spells are skills, not items: take them out before death drops anything. They come back on
+        // respawn (or straight away if a totem saves you).
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer player && runOf(player.getUUID()) != null) {
+                Persona.removeSpellItems(player);
+                Run r = runOf(player.getUUID());
+                r.afterDeathCheck(player);
+            }
+            return true;
+        });
+
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             Run r = runOf(newPlayer.getUUID());
             if (r != null) r.onRespawn(newPlayer);
@@ -170,6 +182,7 @@ public class DungeonCrawl implements ModInitializer {
         });
 
         ServerPlayerEvents.JOIN.register(DungeonCrawl::onJoin);
+        ServerPlayerEvents.JOIN.register(Demo::onJoin);
 
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
@@ -202,6 +215,15 @@ public class DungeonCrawl implements ModInitializer {
                 return InteractionResult.SUCCESS;
             }
             if (Locker.use(sp, held)) return InteractionResult.SUCCESS;
+            if (Alchemy.isKit(held)) {
+                Alchemy.useKit(sp, held);
+                return InteractionResult.SUCCESS;
+            }
+            if (Alchemy.isManaDraught(held)) {
+                Run r = runOf(sp.getUUID());
+                Alchemy.drinkMana(sp, held, r == null ? null : r.members.get(sp.getUUID()));
+                return InteractionResult.SUCCESS;
+            }
             Loot.Tier tier = Loot.tierOf(held);
             if (tier == null) return InteractionResult.PASS;
             Loot.open(sp, held, tier);
@@ -211,10 +233,27 @@ public class DungeonCrawl implements ModInitializer {
         // The barrel in start and safe rooms opens your personal locker.
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (!(player instanceof ServerPlayer sp) || !level.dimension().equals(DUNGEON)) return InteractionResult.PASS;
-            if (!level.getBlockState(hit.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BARREL)) return InteractionResult.PASS;
+            var state = level.getBlockState(hit.getBlockPos());
+            boolean barrel = state.is(net.minecraft.world.level.block.Blocks.BARREL);
+            boolean stand = state.is(net.minecraft.world.level.block.Blocks.BREWING_STAND);
+            if (!barrel && !stand) return InteractionResult.PASS;
             if (runOf(sp.getUUID()) == null) return InteractionResult.FAIL;
-            if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) Locker.openFor(sp);
+            if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
+            if (barrel) {
+                Hud.hide(sp);
+                Locker.openFor(sp);
+            } else if (Store.get(sp.getUUID()).alchemy) {
+                Alchemy.showMenu(sp);
+            } else {
+                Announcer.info(sp, "This brewing stand needs an Alchemy Table. The Quartermaster sells one for 25 emeralds.");
+            }
             return InteractionResult.SUCCESS;
+        });
+
+        // Talking to a trader: move the side panel out of the trade window's way straight away.
+        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (player instanceof ServerPlayer sp && entity instanceof WanderingTrader && entity.entityTags().contains(Floor.MOB_TAG)) Hud.hide(sp);
+            return InteractionResult.PASS;
         });
 
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -261,6 +300,15 @@ public class DungeonCrawl implements ModInitializer {
                         .then(Commands.literal("spell").executes(DungeonCrawl::spell))
                         .then(Commands.literal("spells").executes(DungeonCrawl::spell))
                         .then(Commands.literal("hud").executes(DungeonCrawl::hud))
+                        .then(Commands.literal("version").executes(DungeonCrawl::version))
+                        .then(Commands.literal("alchemy").executes(DungeonCrawl::alchemyMenu))
+                        .then(Commands.literal("brew")
+                                .then(Commands.argument("potion", StringArgumentType.word())
+                                        .suggests((c, b) -> {
+                                            for (Alchemy.Recipe r : Alchemy.RECIPES) b.suggest(r.id());
+                                            return b.buildFuture();
+                                        })
+                                        .executes(DungeonCrawl::brew)))
                         .then(Commands.literal("stat")
                                 .then(Commands.argument("stat", StringArgumentType.word())
                                         .suggests((c, b) -> {
@@ -305,6 +353,8 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl spell", "get your spell items back if you lost them"},
                 {"/crawl stats", "your stats, points to spend, achievements"},
                 {"/crawl hud", "turn the side panel on or off"},
+                {"/crawl alchemy", "brew potions (needs an Alchemy Table, in a safe room)"},
+                {"/crawl version", "which version of the mod is running"},
                 {"/crawl status", "every crawl in progress"},
                 {"/crawl stats", "your level, kills and achievements"},
         };
@@ -414,15 +464,15 @@ public class DungeonCrawl implements ModInitializer {
         ServerPlayer player = src.getPlayer();
         if (player == null) return fail(ctx, "Only a player has stats.");
         Store.PlayerData d = Store.get(player.getUUID());
-        src.sendSuccess(() -> text("Crawler level " + d.level + " (" + d.xp + "/" + d.xpForNextLevel() + " xp)", ChatFormatting.AQUA), false);
-        src.sendSuccess(() -> text("  Kills " + d.kills + " · Deaths " + d.deaths + " · Rooms cleared " + d.roomsCleared
-                + " · Boxes opened " + d.boxesOpened, ChatFormatting.GRAY), false);
-        src.sendSuccess(() -> text("  Deepest floor " + d.deepestFloor + " · Dungeons cleared " + d.wins, ChatFormatting.GRAY), false);
+        src.sendSuccess(() -> text("Level " + d.level + " (" + d.xp + "/" + d.xpForNextLevel() + " xp) · " + d.unspentPoints() + " points to spend", ChatFormatting.AQUA), false);
+        src.sendSuccess(() -> text(" Kills " + d.kills + " · Deaths " + d.deaths + " · Rooms " + d.roomsCleared
+                + " · Deepest " + d.deepestFloor + " · Wins " + d.wins, ChatFormatting.GRAY), false);
         Stats.showSheet(player, canSpendPoints(player));
         List<String> earned = new ArrayList<>();
         for (Achievement a : Achievement.values()) if (d.achievements.contains(a.name())) earned.add(a.title);
-        src.sendSuccess(() -> text("Achievements " + d.achievements.size() + "/" + Achievement.values().length
-                + (earned.isEmpty() ? "" : ": " + String.join(", ", earned)), ChatFormatting.GOLD), false);
+        src.sendSuccess(() -> Component.literal("Achievements " + d.achievements.size() + "/" + Achievement.values().length + " (hover to list)")
+                .withStyle(st -> st.withColor(ChatFormatting.GOLD).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(
+                        Component.literal(earned.isEmpty() ? "None yet." : String.join("\n", earned))))), false);
         if (!d.learnedSpells.isEmpty()) {
             List<String> known = new ArrayList<>();
             for (Persona.Spell sp : Persona.Spell.values()) if (d.learnedSpells.contains(sp.name())) known.add(sp.title + " (lv " + Persona.spellLevel(d, sp) + ")");
@@ -474,6 +524,46 @@ public class DungeonCrawl implements ModInitializer {
             return fail(ctx, "You get your first spell when you pick a class on floor " + Persona.PICK_FLOOR + ", or by reading a spell tome.");
         }
         return 1;
+    }
+
+    public static String version() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID)
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
+    }
+
+    private static int version(CommandContext<CommandSourceStack> ctx) {
+        ctx.getSource().sendSuccess(() -> text("Dungeon Crawl " + version() + " for Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name(),
+                ChatFormatting.LIGHT_PURPLE), false);
+        return 1;
+    }
+
+    /** Brewing works in a start or safe room, once you own an Alchemy Table. */
+    private static String brewProblem(ServerPlayer player) {
+        if (player == null) return "Only a player can brew.";
+        if (!Store.get(player.getUUID()).alchemy) return "You need an Alchemy Table first. The Quartermaster sells one for 25 emeralds.";
+        Run r = runOf(player.getUUID());
+        Run.Member m = r == null ? null : r.members.get(player.getUUID());
+        Floor f = m == null ? null : r.floors.get(m.floor);
+        Floor.Room room = f == null ? null : f.roomAt(player.blockPosition());
+        if (room == null || !room.isHaven()) return "Brew at the brewing stand in a start or safe room.";
+        return null;
+    }
+
+    private static int alchemyMenu(CommandContext<CommandSourceStack> ctx) {
+        String problem = brewProblem(ctx.getSource().getPlayer());
+        if (problem != null) return fail(ctx, problem);
+        Alchemy.showMenu(ctx.getSource().getPlayer());
+        return 1;
+    }
+
+    private static int brew(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        String problem = brewProblem(player);
+        if (problem != null) return fail(ctx, problem);
+        Alchemy.Recipe r = Alchemy.recipe(StringArgumentType.getString(ctx, "potion"));
+        if (r == null) return fail(ctx, "Unknown potion. Type /crawl alchemy for the list.");
+        String why = Alchemy.brew(player, r);
+        return why == null ? 1 : fail(ctx, why);
     }
 
     private static int hud(CommandContext<CommandSourceStack> ctx) {

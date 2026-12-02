@@ -28,6 +28,7 @@ public enum Achievement {
     NEW_ME("New Me, Who Dis", "You picked a race and a class. Your old self has been archived and will not be missed.", Loot.Tier.SILVER),
     SECOND_THOUGHTS("Second Thoughts", "You changed your mind about who you are. Healthy. Indecisive, but healthy.", Loot.Tier.BRONZE),
     FIRST_SPELL("Abracadabra", "You cast your first spell. Please aim it at the monsters.", Loot.Tier.BRONZE),
+    ALCHEMIST("Questionable Chemistry", "You brewed a potion out of monster bits. Do not ask what is floating in it.", Loot.Tier.BRONZE),
     DEMOLITIONS("Demolitions Expert", "Explosives Handling level 5. Your landlord has been notified.", Loot.Tier.SILVER),
     DISTRICT("Under New Management", "You killed a district boss. The neighbourhood is yours now. It's a terrible neighbourhood.", Loot.Tier.SILVER),
     FAMOUS("Internet Famous", "A thousand people are watching you. Wave. No, not with that hand.", Loot.Tier.GOLD),

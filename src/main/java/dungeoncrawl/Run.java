@@ -213,8 +213,27 @@ public final class Run {
         }
     }
 
+    private int slots;
+
+    /** A fresh patch of the run's strip for each floor it builds. */
+    int nextSlot() {
+        return ++slots;
+    }
+
     private Floor deepestFloor() {
         return floor(Math.max(1, deepest));
+    }
+
+    /** The floor collapsed while these crawlers weren't standing on it alive: they go down with it. */
+    void loseAbsent(int floorNumber) {
+        for (Member m : members.values()) {
+            if (m.floor != floorNumber || m.ghost) continue;
+            ServerPlayer p = online(m);
+            if (p != null && p.isAlive() && p.level() == level) continue;
+            m.lives = 0;
+            m.ghost = true;
+            Announcer.say(onlinePlayers(), m.name + " was not there when floor " + floorNumber + " fell, and fell with it.");
+        }
     }
 
     // ---------------------------------------------------------------- joining and leaving
@@ -226,12 +245,8 @@ public final class Run {
         Announcer.say(players, String.format(Announcer.pick(Announcer.RUN_START), FINAL_FLOOR));
         Announcer.say(players, Announcer.pick(Announcer.FLOOR_START));
         for (ServerPlayer p : players) {
-            Announcer.info(p, solo
-                    ? "Solo crawl: you have " + maxLives + " lives and nobody to revive you. Lose them all and the run is over."
-                    : "Party crawl: you each have " + maxLives + " lives. Ghosts are revived when the party reaches the next floor.");
-            Announcer.info(p, "Starter kit: a sword, a shield (hold right-click to block), leather armour and bread (hold right-click to eat).");
-            Announcer.info(p, "Emeralds are coins; spend them at the Quartermaster in safe rooms.");
-            Announcer.info(p, "Kill the floor guardian, then stand on the glowing stairwell before the floor collapses.");
+            Announcer.info(p, (solo ? "Solo: " : "Party: ") + maxLives + " lives. Right-click: block with the shield, eat bread.");
+            Announcer.info(p, "Kill the guardian, stand on the glowing stairs. /crawl help for more.");
         }
     }
 
@@ -307,7 +322,9 @@ public final class Run {
             if (m == null || over) return;
             Floor f = floors.get(m.floor);
             if (player.level() != level || f == null || f.closed) place(player, deepestFloor());
-            if (!m.ghost) {
+            if (m.ghost) {
+                player.setGameMode(GameType.SPECTATOR);
+            } else {
                 if (player.isSpectator()) player.setGameMode(GameType.ADVENTURE);
                 dress(player, m);
             }
@@ -347,16 +364,19 @@ public final class Run {
                 Member m = members.get(p.getUUID());
                 if (m == null) continue;
                 Store.PlayerData d = Store.get(p.getUUID());
-                if (d.hud) Hud.show(p, Hud.lines(p, this, m, floors.get(m.floor)),
+                // A window such as a trade screen or locker is open: get the panel out of its way.
+                boolean windowOpen = p.containerMenu != p.inventoryMenu;
+                if (d.hud && !windowOpen) Hud.show(p, Hud.lines(p, this, m, floors.get(m.floor)),
                         Component.literal(" DUNGEON CRAWL ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
                 else Hud.hide(p);
-                if (!d.hud || m.ghost) hud(p);
+                if ((!d.hud || m.ghost) && !windowOpen) hud(p);
             }
         }
         if (age % 5 == 0) {
             for (ServerPlayer p : online) {
                 Member m = members.get(p.getUUID());
                 if (m == null || p.level() != level) continue;
+                if (age % 20 == 0) Locker.autoInstall(p);
                 Store.PlayerData d = Store.get(p.getUUID());
                 double max = Stats.maxMana(d);
                 m.mana = Math.min(max, m.mana + Stats.manaRegen(d) / 4.0);
@@ -711,6 +731,14 @@ public final class Run {
                 player.teleportTo(h.getX() + 0.5, h.getY(), h.getZ() - 2.5);
                 Announcer.info(player, "You wake up on your bedroll in the safe room.");
             }
+        });
+    }
+
+    /** If something (a totem) kept the player alive after their spells were taken out, hand them back. */
+    void afterDeathCheck(ServerPlayer player) {
+        nextTick.add(() -> {
+            Member m = members.get(player.getUUID());
+            if (m != null && player.isAlive() && !m.ghost) Persona.giveSpells(player, m.cls);
         });
     }
 
