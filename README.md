@@ -29,8 +29,20 @@ Overseer comments on your performance.
   run ends if the whole party is dead at once.
 - **Both at once**: every run gets its own private dungeon, so on a shared server one player can
   crawl solo while others crawl as a party, or several solo crawlers can race each other.
-- **Loot boxes** (Bronze, Silver, Gold, Platinum): right-click to open. Earned from achievements,
-  level-ups, treasure rooms and guardians. Every item explains what it does in its tooltip.
+- **Loot boxes** in six tiers (Bronze to Celestial) and several kinds (Loot, Boss, Fan, Sponsor,
+  Achievement): right-click to open. Every item explains what it does in its tooltip.
+- **Bombs and crafting**: five bombs (Lobber Bomb, Smoke Curtain, Fire Jug, Sticky Lobber, Fuse
+  Stick) crafted from parts monsters drop, and an Explosives Handling skill that levels up.
+- **Stats, mana and spells**: five stats with 3 points per level, mana on the XP bar, spell tomes
+  that teach new spells, and spells that level up with use.
+- **Followers and sponsors**: the audience grows as you play, paying out Fan Boxes and attracting
+  sponsors who send gifts.
+- **Elites and district bosses**: titled elite monsters, and named mini-bosses that drop a map to
+  the stairs. Every monster shows a health bar.
+- **Personal space**: a Pawnbroker who buys your spare gear, a personal locker that keeps items
+  between deaths and runs, and a bedroll so you respawn in a safe room.
+- **Crawler interface**: a side panel with your floor, timer, lives, mana and followers, and a
+  description of what you're holding. Toggle it with `/crawl hud`.
 - **Achievements** with remarks from the Overseer, each paying out a loot box.
 - **Crawler levels**: kills and cleared rooms give XP. Each level adds half a heart of max health
   while you are in the dungeon. Levels, stats and achievements are saved with the world.
@@ -82,7 +94,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.4.0.jar`](downloads/dungeon-crawl-0.4.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.5.0.jar`](downloads/dungeon-crawl-0.5.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -140,7 +152,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.4.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.5.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
@@ -230,9 +242,11 @@ the full player guide.
 | `/crawl stop` | Ends your run for everyone in it (the player who started it, or an operator) |
 | `/crawl choose` | On floor 3 and deeper: shows the race and class menu |
 | `/crawl race <name>` / `/crawl class <name>` | Picks a race or class by name |
-| `/crawl spell` | Gives you your class spell again if you lost it |
+| `/crawl spell` | Gives you your spell items again if you lost them |
+| `/crawl stats` | Shows your level, stats (with buttons to spend points), skills, followers, spells and achievements |
+| `/crawl stat <stat> [points]` | Spends stat points, in a start or safe room |
+| `/crawl hud` | Turns the side panel on or off |
 | `/crawl status` | Shows every run in progress (and saved runs waiting to continue) |
-| `/crawl stats` | Shows your level, stats and achievements |
 | `/crawl box <tier>` | Operators only: gives a loot box |
 | `/crawl skip` | Operators only: jumps to the next floor |
 

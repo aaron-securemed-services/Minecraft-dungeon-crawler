@@ -28,7 +28,11 @@ public enum Achievement {
     NEW_ME("New Me, Who Dis", "You picked a race and a class. Your old self has been archived and will not be missed.", Loot.Tier.SILVER),
     SECOND_THOUGHTS("Second Thoughts", "You changed your mind about who you are. Healthy. Indecisive, but healthy.", Loot.Tier.BRONZE),
     FIRST_SPELL("Abracadabra", "You cast your first spell. Please aim it at the monsters.", Loot.Tier.BRONZE),
-    CHAMPION("Dungeon Champion", "You cleared the final floor. I am not crying. I do not have the hardware.", Loot.Tier.PLATINUM);
+    DEMOLITIONS("Demolitions Expert", "Explosives Handling level 5. Your landlord has been notified.", Loot.Tier.SILVER),
+    DISTRICT("Under New Management", "You killed a district boss. The neighbourhood is yours now. It's a terrible neighbourhood.", Loot.Tier.SILVER),
+    FAMOUS("Internet Famous", "A thousand people are watching you. Wave. No, not with that hand.", Loot.Tier.GOLD),
+    SPONSORED("Brought To You By", "Someone with money has decided you're worth backing. Their accountant disagrees.", Loot.Tier.GOLD),
+    CHAMPION("Dungeon Champion", "You cleared the final floor. I am not crying. I do not have the hardware.", Loot.Tier.CELESTIAL);
 
     public final String title;
     public final String text;
@@ -49,7 +53,8 @@ public enum Achievement {
         player.sendSystemMessage(Component.literal("  " + a.text).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         player.sendSystemMessage(Component.literal("  Reward: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(a.reward.label + " Loot Box").withColor(a.reward.color)));
-        Loot.give(player, Loot.box(a.reward));
+        Loot.give(player, Loot.box(a.reward, "Achievement"));
+        Fans.gain(player, 10, 0);
         Announcer.sound(player, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f);
     }
 }

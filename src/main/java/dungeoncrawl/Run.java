@@ -28,6 +28,8 @@ import java.util.UUID;
 public final class Run {
     /** The dungeon is eighteen floors deep. */
     public static final int FINAL_FLOOR = 18;
+    /** Items that only make sense on one floor (stairwell maps). They're taken away when you leave it. */
+    public static final String FLOOR_ITEM_TAG = "dungeoncrawl_flooritem";
     /** Lives in a party run, where friends can carry a ghost to the next floor. */
     public static final int PARTY_LIVES = 3;
     /** Solo crawlers get more lives, because nobody can revive them. */
@@ -47,6 +49,10 @@ public final class Run {
         int classChanges;
         boolean kitGiven;
         int lastNag = -1000;
+        double mana;
+        /** The last start or safe room this crawler walked through, for the bedroll. */
+        int havenFloor;
+        BlockPos havenPos;
 
         Member(ServerPlayer player) {
             this(player.getUUID(), player.getScoreboardName());
@@ -137,7 +143,8 @@ public final class Run {
 
     /** Puts the level bonus, race and class on a living crawler. */
     void dress(ServerPlayer player, Member m) {
-        applyLevelBonus(player);
+        removeLevelBonus(player);
+        Stats.apply(player);
         Persona.apply(player, m.race, m.cls);
     }
 
@@ -186,12 +193,24 @@ public final class Run {
         floor = new Floor(this, number);
         floors.put(number, floor);
         DungeonCrawl.LOG.info("Generated floor {} ({} rooms, {}): {}", number, floor.roomCount(), floor.theme.title, floor.describe());
+        floor.startAge = age;
         if (number > deepest) {
             boolean first = deepest == 0;
             deepest = number;
-            if (!first) onNewDepth(floor);
+            if (!first) {
+                recap(floors.get(number - 1));
+                onNewDepth(floor);
+            }
         }
         return floor;
+    }
+
+    static void removeFloorItems(ServerPlayer player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            var data = inv.getItem(i).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            if (data != null && data.copyTag().contains(FLOOR_ITEM_TAG)) inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+        }
     }
 
     private Floor deepestFloor() {
@@ -234,11 +253,15 @@ public final class Run {
             data.returnY = player.getY();
             data.returnZ = player.getZ();
             data.returnGameMode = player.gameMode().getName();
+            Stats.stashExperience(player);
         }
         player.setGameMode(GameType.ADVENTURE);
-        applyLevelBonus(player);
+        dress(player, member);
         player.setHealth(player.getMaxHealth());
+        member.mana = Stats.maxMana(data);
         Loot.giveStarterKit(player);
+        Persona.giveSpells(player, null);
+        player.awardRecipesByKey(Bombs.recipeKeys());
         Achievement.grant(player, Achievement.FIRST_STEPS);
     }
 
@@ -319,7 +342,36 @@ public final class Run {
         }
         floors.values().removeIf(f -> f.closed);
 
-        if (age % 10 == 0) for (ServerPlayer p : online) hud(p);
+        if (age % 10 == 0) {
+            for (ServerPlayer p : online) {
+                Member m = members.get(p.getUUID());
+                if (m == null) continue;
+                Store.PlayerData d = Store.get(p.getUUID());
+                if (d.hud) Hud.show(p, Hud.lines(p, this, m, floors.get(m.floor)),
+                        Component.literal(" DUNGEON CRAWL ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+                else Hud.hide(p);
+                if (!d.hud || m.ghost) hud(p);
+            }
+        }
+        if (age % 5 == 0) {
+            for (ServerPlayer p : online) {
+                Member m = members.get(p.getUUID());
+                if (m == null || p.level() != level) continue;
+                Store.PlayerData d = Store.get(p.getUUID());
+                double max = Stats.maxMana(d);
+                m.mana = Math.min(max, m.mana + Stats.manaRegen(d) / 4.0);
+                Stats.showMana(p, m.mana, max);
+                if (age % 20 == 0) {
+                    Bombs.normalize(p);
+                    Floor f = floors.get(m.floor);
+                    Floor.Room room = f == null ? null : f.roomAt(p.blockPosition());
+                    if (room != null && room.isHaven() && !m.ghost) {
+                        m.havenFloor = f.number;
+                        m.havenPos = room.center();
+                    }
+                }
+            }
+        }
         if (age % 10 == 5) {
             for (ServerPlayer p : online) {
                 Member m = members.get(p.getUUID());
@@ -344,6 +396,27 @@ public final class Run {
         int n = 0;
         for (Member m : members.values()) if (m.floor == floor && !m.ghost && online(m) != null) n++;
         return n;
+    }
+
+    /** The Overseer's "previously on" between floors. */
+    private void recap(Floor prev) {
+        if (prev == null) return;
+        int secs = (age - prev.startAge) / 20;
+        int kills = 0;
+        String best = null;
+        int bestKills = 0;
+        for (Map.Entry<String, Integer> e : prev.killsBy.entrySet()) {
+            kills += e.getValue();
+            if (e.getValue() > bestKills) {
+                bestKills = e.getValue();
+                best = e.getKey();
+            }
+        }
+        StringBuilder sb = new StringBuilder("Previously, on Dungeon Crawl: floor " + prev.number + " took " + Floor.clock(secs) + ", with "
+                + kills + " kill" + (kills == 1 ? "" : "s") + " and " + prev.deaths + " death" + (prev.deaths == 1 ? "" : "s") + ".");
+        if (best != null && members.size() > 1) sb.append(" Crowd favourite: ").append(best).append(" with ").append(bestKills).append(" kills.");
+        sb.append(prev.deaths == 0 ? " Nobody died. The ratings suffered." : " Ratings were excellent.");
+        Announcer.say(onlinePlayers(), sb.toString());
     }
 
     private void hud(ServerPlayer player) {
@@ -390,6 +463,7 @@ public final class Run {
         }
         boolean opening = from.number + 1 > deepest;
         Floor next = floor(from.number + 1);
+        removeFloorItems(player);
         place(player, next);
         Announcer.sound(player, SoundEvents.PLAYER_LEVELUP, 0.7f);
         if (opening) {
@@ -405,6 +479,7 @@ public final class Run {
         Member m = members.get(player.getUUID());
         Persona.CrawlerClass cls = m == null ? null : m.cls;
         Loot.give(player, Loot.coins(cls == Persona.CrawlerClass.SCAVENGER ? coins * 2 : coins));
+        Fans.gain(player, 2 + coins, m == null ? 0 : m.floor);
         if (cls == Persona.CrawlerClass.HEXER) player.heal(6f);
     }
 
@@ -444,7 +519,7 @@ public final class Run {
             Persona.giveKit(player, cls);
             Announcer.info(player, "Your " + cls.title + " starting gear is in your inventory.");
         }
-        Persona.giveSpell(player, cls.spell);
+        Persona.giveSpells(player, cls);
         Announcer.info(player, "New spell: " + cls.spell.title + ". Hold it and right-click to cast. " + cls.spell.description);
         afterPick(player, m, change, cls.title, cls.description, "class", Persona.MAX_CHANGES - m.classChanges);
         return null;
@@ -501,6 +576,7 @@ public final class Run {
             } else if (m.lives < maxLives) {
                 m.lives++;
             }
+            if (p != null && !m.ghost) Fans.sponsorGifts(p, floor.number);
         }
         if (revivedAny) Announcer.say(onlinePlayers(), Announcer.pick(Announcer.REVIVED));
     }
@@ -515,23 +591,16 @@ public final class Run {
             data.level++;
             Announcer.say(onlinePlayers(), String.format(Announcer.pick(Announcer.LEVEL_UP), player.getScoreboardName(), data.level));
             Announcer.sound(player, SoundEvents.PLAYER_LEVELUP, 1.0f);
-            applyLevelBonus(player);
             player.heal(6f);
             Loot.Tier reward = data.level % 10 == 0 ? Loot.Tier.GOLD : data.level % 5 == 0 ? Loot.Tier.SILVER : Loot.Tier.BRONZE;
             Loot.give(player, Loot.box(reward));
-            Announcer.info(player, "Level-up reward: " + reward.label + " Loot Box. Max health is now " + (int) player.getMaxHealth() + ".");
+            Announcer.info(player, "Level-up reward: " + reward.label + " Loot Box and 3 stat points (" + data.unspentPoints() + " to spend). "
+                    + (member != null && member.floor >= Persona.PICK_FLOOR && member.picked()
+                    ? "Spend them in a start or safe room: /crawl stats." : "You can spend stat points from floor 3, after picking a race and class."));
         }
     }
 
-    /** Each crawler level adds one point of max health (half a heart), up to ten extra hearts. */
-    public static void applyLevelBonus(ServerPlayer player) {
-        AttributeInstance health = player.getAttribute(Attributes.MAX_HEALTH);
-        if (health == null) return;
-        int bonus = Math.min(20, Store.get(player.getUUID()).level - 1);
-        health.removeModifier(LEVEL_BONUS);
-        if (bonus > 0) health.addPermanentModifier(new AttributeModifier(LEVEL_BONUS, bonus, AttributeModifier.Operation.ADD_VALUE));
-    }
-
+    /** Older versions added health per level; levels now give stat points instead, so the old bonus is removed. */
     public static void removeLevelBonus(ServerPlayer player) {
         AttributeInstance health = player.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) health.removeModifier(LEVEL_BONUS);
@@ -560,7 +629,15 @@ public final class Run {
             if (data.kills >= 250) Achievement.grant(killer, Achievement.CATASTROPHE);
             if (source.getDirectEntity() == killer && killer.getMainHandItem().isEmpty()) Achievement.grant(killer, Achievement.PUNCH_DRUNK);
         }
-        int xp = wasBoss ? 40 * floor.number : 4 + 2 * floor.number;
+        boolean elite = victim.entityTags().contains("dungeoncrawl_elite");
+        if (killer != null) {
+            boolean bombKill = source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_EXPLOSION);
+            if (bombKill) Bombs.train(killer, 3);
+            floor.killsBy.merge(killer.getScoreboardName(), 1, Integer::sum);
+            Fans.gain(killer, (1 + floor.number / 3) * (elite ? 3 : 1) * (bombKill ? 2 : 1), floor.number);
+        }
+        if (wasBoss) for (ServerPlayer p : here) Fans.gain(p, 25 * floor.number, floor.number);
+        int xp = wasBoss ? 40 * floor.number : (4 + 2 * floor.number) * (elite ? 2 : 1);
         for (ServerPlayer p : here) addXp(p, wasBoss || p == killer ? xp : xp / 2);
         if (wasBoss) {
             for (ServerPlayer p : here) {
@@ -576,9 +653,30 @@ public final class Run {
         }
     }
 
+    /** A district boss died: everyone on the floor gets a Boss Box and a map to the stairs. */
+    void onDistrictBossKill(Floor floor, String name) {
+        List<ServerPlayer> here = playersOnFloor(floor.number, true);
+        Announcer.say(here, name + " is dead. The district is under new management. That's you. Congratulations, you're management now.");
+        for (ServerPlayer p : here) {
+            Loot.give(p, Loot.box(Loot.Tier.forFloor(floor.number), "Boss"));
+            Loot.give(p, floor.stairsCompass());
+            Achievement.grant(p, Achievement.DISTRICT);
+            Fans.gain(p, 10 * floor.number, floor.number);
+            Announcer.info(p, "You got a Boss Box and a Stairwell Map: a compass that points at this floor's stairs.");
+        }
+    }
+
+    /** Called when a monster is hurt, to redraw its health bar. */
+    void onMobDamaged(LivingEntity entity) {
+        for (Floor f : floors.values()) if (!f.closed && f.onMobDamaged(entity)) return;
+    }
+
     public void onPlayerDeath(ServerPlayer player) {
         Member m = members.get(player.getUUID());
         if (m == null || m.ghost) return;
+        Floor where = floors.get(m.floor);
+        if (where != null) where.deaths++;
+        Fans.gain(player, 5, m.floor);
         m.lives--;
         Store.PlayerData data = Store.get(player.getUUID());
         data.deaths++;
@@ -604,8 +702,15 @@ public final class Run {
                 player.setGameMode(GameType.ADVENTURE);
                 dress(player, m);
                 player.setHealth(player.getMaxHealth());
+                m.mana = Math.max(m.mana, Stats.maxMana(Store.get(player.getUUID())) / 2);
+                Persona.giveSpells(player, m.cls);
             }
             place(player, f);
+            if (!m.ghost && Store.get(player.getUUID()).bedroll && m.havenPos != null && m.havenFloor == f.number && !f.closed) {
+                BlockPos h = m.havenPos;
+                player.teleportTo(h.getX() + 0.5, h.getY(), h.getZ() - 2.5);
+                Announcer.info(player, "You wake up on your bedroll in the safe room.");
+            }
         });
     }
 
@@ -674,7 +779,11 @@ public final class Run {
         if (!data.inDungeon) return;
         if (!player.isAlive()) return;
         removeLevelBonus(player);
+        Stats.remove(player);
         Persona.remove(player);
+        removeFloorItems(player);
+        Stats.restoreExperience(player);
+        Hud.hide(player);
         GameType mode = GameType.byName(data.returnGameMode == null ? "" : data.returnGameMode, GameType.SURVIVAL);
         player.setGameMode(mode);
         MinecraftServer server = player.level().getServer();

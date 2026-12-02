@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -120,6 +121,8 @@ public class DungeonCrawl implements ModInitializer {
             runs.clear();
             Store.runs = DungeonCrawl::allSaves;
             Store.load(server);
+            Locker.init(server);
+            Bombs.clear();
             loadPaused();
             if (server.getLevel(DUNGEON) == null) {
                 LOG.error("The dungeon dimension did not load. /crawl start will not work in this world.");
@@ -137,6 +140,8 @@ public class DungeonCrawl implements ModInitializer {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (Run r : new ArrayList<>(runs)) r.tick();
+            Bombs.tick(server);
+            Persona.tick(server);
             SelfTest.tick(server);
         });
 
@@ -177,13 +182,44 @@ public class DungeonCrawl implements ModInitializer {
                     sp.sendSystemMessage(Component.literal("Spells only work inside the dungeon.").withStyle(ChatFormatting.GRAY), true);
                     return InteractionResult.FAIL;
                 }
-                Persona.cast(sp, spell, m.floor);
+                Persona.cast(sp, m, spell);
                 return InteractionResult.SUCCESS;
             }
+            Bombs.Bomb bomb = Bombs.typeOf(held);
+            if (bomb != null) {
+                Run r = runOf(sp.getUUID());
+                Run.Member m = r == null ? null : r.members.get(sp.getUUID());
+                if (m == null || m.ghost || !sp.isAlive() || !sp.level().dimension().equals(DUNGEON)) {
+                    sp.sendSystemMessage(Component.literal("Bombs only work inside the dungeon.").withStyle(ChatFormatting.GRAY), true);
+                    return InteractionResult.FAIL;
+                }
+                Bombs.throwBomb(sp, held, bomb, m.floor);
+                return InteractionResult.SUCCESS;
+            }
+            Persona.Spell tome = Persona.tomeOf(held);
+            if (tome != null) {
+                Persona.learn(sp, held, tome, runOf(sp.getUUID()) != null);
+                return InteractionResult.SUCCESS;
+            }
+            if (Locker.use(sp, held)) return InteractionResult.SUCCESS;
             Loot.Tier tier = Loot.tierOf(held);
             if (tier == null) return InteractionResult.PASS;
             Loot.open(sp, held, tier);
             return InteractionResult.SUCCESS;
+        });
+
+        // The barrel in start and safe rooms opens your personal locker.
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (!(player instanceof ServerPlayer sp) || !level.dimension().equals(DUNGEON)) return InteractionResult.PASS;
+            if (!level.getBlockState(hit.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BARREL)) return InteractionResult.PASS;
+            if (runOf(sp.getUUID()) == null) return InteractionResult.FAIL;
+            if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) Locker.openFor(sp);
+            return InteractionResult.SUCCESS;
+        });
+
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (!entity.entityTags().contains(Floor.MOB_TAG)) return;
+            for (Run r : runs) r.onMobDamaged(entity);
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
@@ -223,6 +259,17 @@ public class DungeonCrawl implements ModInitializer {
                                         })
                                         .executes(DungeonCrawl::pickClass)))
                         .then(Commands.literal("spell").executes(DungeonCrawl::spell))
+                        .then(Commands.literal("spells").executes(DungeonCrawl::spell))
+                        .then(Commands.literal("hud").executes(DungeonCrawl::hud))
+                        .then(Commands.literal("stat")
+                                .then(Commands.argument("stat", StringArgumentType.word())
+                                        .suggests((c, b) -> {
+                                            for (Stats.Stat st : Stats.Stat.values()) b.suggest(st.name().toLowerCase());
+                                            return b.buildFuture();
+                                        })
+                                        .executes(c -> spendStat(c, 1))
+                                        .then(Commands.argument("amount", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 45))
+                                                .executes(c -> spendStat(c, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "amount"))))))
                         .then(Commands.literal("box")
                                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .then(Commands.argument("tier", StringArgumentType.word())
@@ -255,7 +302,9 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl leave", "walk out and go back where you were"},
                 {"/crawl stop", "end your crawl for everyone in it (leader or operator)"},
                 {"/crawl choose", "on floor 3 and deeper: pick your race and class"},
-                {"/crawl spell", "get your class spell back if you lost it"},
+                {"/crawl spell", "get your spell items back if you lost them"},
+                {"/crawl stats", "your stats, points to spend, achievements"},
+                {"/crawl hud", "turn the side panel on or off"},
                 {"/crawl status", "every crawl in progress"},
                 {"/crawl stats", "your level, kills and achievements"},
         };
@@ -369,10 +418,15 @@ public class DungeonCrawl implements ModInitializer {
         src.sendSuccess(() -> text("  Kills " + d.kills + " · Deaths " + d.deaths + " · Rooms cleared " + d.roomsCleared
                 + " · Boxes opened " + d.boxesOpened, ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text("  Deepest floor " + d.deepestFloor + " · Dungeons cleared " + d.wins, ChatFormatting.GRAY), false);
-        src.sendSuccess(() -> text("  Achievements " + d.achievements.size() + "/" + Achievement.values().length + ":", ChatFormatting.GOLD), false);
-        for (Achievement a : Achievement.values()) {
-            boolean has = d.achievements.contains(a.name());
-            src.sendSuccess(() -> text("    " + (has ? "★ " + a.title : "☆ ???"), has ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY), false);
+        Stats.showSheet(player, canSpendPoints(player));
+        List<String> earned = new ArrayList<>();
+        for (Achievement a : Achievement.values()) if (d.achievements.contains(a.name())) earned.add(a.title);
+        src.sendSuccess(() -> text("Achievements " + d.achievements.size() + "/" + Achievement.values().length
+                + (earned.isEmpty() ? "" : ": " + String.join(", ", earned)), ChatFormatting.GOLD), false);
+        if (!d.learnedSpells.isEmpty()) {
+            List<String> known = new ArrayList<>();
+            for (Persona.Spell sp : Persona.Spell.values()) if (d.learnedSpells.contains(sp.name())) known.add(sp.title + " (lv " + Persona.spellLevel(d, sp) + ")");
+            src.sendSuccess(() -> text("Spells learned: " + String.join(", ", known), ChatFormatting.AQUA), false);
         }
         return 1;
     }
@@ -415,8 +469,48 @@ public class DungeonCrawl implements ModInitializer {
         ServerPlayer player = ctx.getSource().getPlayer();
         Run.Member m = memberOf(player);
         if (m == null) return fail(ctx, "You are not in a crawl.");
-        if (m.cls == null) return fail(ctx, "You get a spell when you pick a class on floor " + Persona.PICK_FLOOR + ".");
-        Persona.giveSpell(player, m.cls.spell);
+        Persona.giveSpells(player, m.cls);
+        if (m.cls == null && Store.get(player.getUUID()).learnedSpells.isEmpty()) {
+            return fail(ctx, "You get your first spell when you pick a class on floor " + Persona.PICK_FLOOR + ", or by reading a spell tome.");
+        }
+        return 1;
+    }
+
+    private static int hud(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a player has a HUD.");
+        Store.PlayerData d = Store.get(player.getUUID());
+        d.hud = !d.hud;
+        if (!d.hud) Hud.hide(player);
+        ctx.getSource().sendSuccess(() -> text("Side panel " + (d.hud ? "on" : "off") + ". Type /crawl hud to switch it back.", ChatFormatting.GRAY), false);
+        return 1;
+    }
+
+    /** Stat points can be spent once you have a race and class, in a start or safe room. */
+    static boolean canSpendPoints(ServerPlayer player) {
+        Run r = runOf(player.getUUID());
+        Run.Member m = r == null ? null : r.members.get(player.getUUID());
+        if (m == null || !m.picked() || m.ghost) return false;
+        Floor f = r.floors.get(m.floor);
+        Floor.Room room = f == null ? null : f.roomAt(player.blockPosition());
+        return room != null && room.isHaven();
+    }
+
+    private static int spendStat(CommandContext<CommandSourceStack> ctx, int amount) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a player has stats.");
+        Stats.Stat stat = Stats.stat(StringArgumentType.getString(ctx, "stat"));
+        if (stat == null) return fail(ctx, "Unknown stat. Use strength, constitution, dexterity, intelligence or charisma.");
+        if (!canSpendPoints(player)) {
+            return fail(ctx, "Stat points are spent in a start or safe room, after you've picked a race and class on floor " + Persona.PICK_FLOOR + ".");
+        }
+        Store.PlayerData d = Store.get(player.getUUID());
+        String problem = Stats.spend(d, stat, amount);
+        if (problem != null) return fail(ctx, problem);
+        Stats.apply(player);
+        ctx.getSource().sendSuccess(() -> text(stat.title + " is now " + Stats.value(d, stat) + ". " + d.unspentPoints() + " point"
+                + (d.unspentPoints() == 1 ? "" : "s") + " left.", ChatFormatting.GREEN), false);
+        if (d.unspentPoints() > 0) Stats.showSheet(player, true);
         return 1;
     }
 

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:gunpowder",
+    "minecraft:gunpowder",
+    "minecraft:iron_nugget",
+    "minecraft:slime_ball"
+  ],
+  "result": {
+    "id": "minecraft:snowball",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Sticky Lobber",
+        "italic": false,
+        "bold": true,
+        "color": "#8BC34A"
+      },
+      "minecraft:item_model": "minecraft:slime_ball",
+      "minecraft:custom_data": {
+        "dungeoncrawl_bomb": "STICKY"
+      }
+    }
+  }
+}

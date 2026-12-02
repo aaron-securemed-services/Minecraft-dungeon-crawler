@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:gunpowder",
+    "minecraft:coal",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "minecraft:snowball",
+    "count": 2,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Smoke Curtain",
+        "italic": false,
+        "bold": true,
+        "color": "#B0B7C3"
+      },
+      "minecraft:item_model": "minecraft:firework_star",
+      "minecraft:custom_data": {
+        "dungeoncrawl_bomb": "SMOKE"
+      }
+    }
+  }
+}
