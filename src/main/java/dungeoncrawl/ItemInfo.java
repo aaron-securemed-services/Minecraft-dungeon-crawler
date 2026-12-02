@@ -41,6 +41,10 @@ public final class ItemInfo {
             lines.add("Sword: a quick melee weapon. Left-click to attack; wait for the swing to recharge for full damage.");
         } else if (id.endsWith("_axe")) {
             lines.add("Axe: slower than a sword but hits harder.");
+        } else if (id.endsWith("_spear")) {
+            lines.add("Spear: long reach. Left-click to jab; hold right-click and run into a monster for a charged hit.");
+        } else if (id.equals("trident")) {
+            lines.add("Trident: a strong melee weapon you can also throw (hold right-click, then let go). Walk over it to pick it back up.");
         } else if (id.equals("bow")) {
             lines.add("Bow: hold right-click to draw, let go to fire. Needs arrows in your inventory.");
         } else if (id.equals("crossbow")) {
@@ -75,8 +79,29 @@ public final class ItemInfo {
             else if (ench.is(Enchantments.POWER)) lines.add("Power " + level + ": extra arrow damage.");
             else if (ench.is(Enchantments.PROTECTION)) lines.add("Protection " + level + ": less damage from almost everything.");
             else if (ench.is(Enchantments.UNBREAKING)) lines.add("Unbreaking " + level + ": wears out more slowly.");
+            else if (ench.is(Enchantments.MULTISHOT)) lines.add("Multishot: fires three arrows at once for the price of one.");
         }
         return lines;
+    }
+
+    /** Splits text into short lines so tooltips stay narrow and readable. */
+    public static List<String> wrap(String text) {
+        return wrap(text, 34);
+    }
+
+    public static List<String> wrap(String text, int width) {
+        List<String> out = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (line.length() > 0 && line.length() + 1 + word.length() > width) {
+                out.add(line.toString());
+                line.setLength(0);
+            }
+            if (line.length() > 0) line.append(' ');
+            line.append(word);
+        }
+        if (line.length() > 0) out.add(line.toString());
+        return out;
     }
 
     /** Adds the description to the item's tooltip. Emeralds and loot boxes are left alone so they still stack. */
@@ -85,8 +110,11 @@ public final class ItemInfo {
         List<String> text = describe(stack);
         if (text.isEmpty()) return stack;
         List<Component> lore = new ArrayList<>();
+        boolean first = true;
         for (String t : text) {
-            lore.add(Component.literal(t).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+            ChatFormatting color = first ? ChatFormatting.GRAY : ChatFormatting.DARK_AQUA;
+            for (String line : wrap(t)) lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(color)));
+            first = false;
         }
         stack.set(DataComponents.LORE, new ItemLore(lore));
         return stack;

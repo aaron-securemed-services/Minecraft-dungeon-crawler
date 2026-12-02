@@ -112,25 +112,49 @@ public final class Persona {
         }
     }
 
+    /**
+     * Spells cost mana and have a short recharge. Class spells come with your class; the rest are learned
+     * from spell tomes found in loot boxes, and stay learned between runs. Spells level up with use.
+     */
     public enum Spell {
-        GROUND_SLAM("Ground Slam", "heavy_core", 12, "Slam the floor: hurts and throws back every monster within 4 blocks."),
-        VOLLEY("Arrow Volley", "spectral_arrow", 10, "Fires a fan of 5 arrows where you look. Needs no arrows."),
-        IRON_SKIN("Iron Skin", "turtle_scute", 30, "For 8 seconds you take much less damage and get 4 extra hearts. Nearby monsters turn on you."),
-        DASH("Blink Dash", "feather", 6, "Dash forward several blocks. You can't be hurt for a moment."),
-        HEX_BOLT("Hex Bolt", "amethyst_shard", 4, "A bolt of magic hits the first monster you look at (up to 16 blocks) and slows it."),
-        SMOKE_BOMB("Smoke Bomb", "ender_eye", 25, "You turn invisible and fast for 6 seconds, and nearby monsters lose track of you.");
+        GROUND_SLAM("Ground Slam", "heavy_core", 6, 8, false, "Slam the floor: hurts and throws back every monster within 4 blocks."),
+        VOLLEY("Arrow Volley", "spectral_arrow", 5, 6, false, "Fires a fan of 5 arrows where you look. Needs no arrows."),
+        IRON_SKIN("Iron Skin", "turtle_scute", 20, 10, false, "For 8 seconds you take much less damage and get 4 extra hearts. Nearby monsters turn on you."),
+        DASH("Blink Dash", "feather", 4, 4, false, "Dash forward several blocks. You can't be hurt for a moment."),
+        HEX_BOLT("Hex Bolt", "amethyst_shard", 1, 3, false, "A bolt of magic hits the first monster you look at (up to 16 blocks) and slows it."),
+        SMOKE_BOMB("Smoke Bomb", "ender_eye", 15, 8, false, "You turn invisible and fast for 6 seconds, and nearby monsters lose track of you."),
+        MENDING("Mending", "golden_apple", 8, 8, true, "Heals you and every crawler within 8 blocks."),
+        BLINK_STEP("Blink Step", "ender_pearl", 6, 6, true, "Teleports you up to 12 blocks in the direction you're looking."),
+        LANTERN("Lantern", "glowstone_dust", 20, 4, true, "Lights up every monster within 32 blocks so you can see them through walls, and lets you see in the dark."),
+        DREAD("Dread", "wither_rose", 12, 7, true, "Monsters within 7 blocks panic: they're pushed away, slowed and weakened."),
+        FROST_STORM("Frost Storm", "snowball", 10, 12, true, "An ice storm hits where you look (up to 20 blocks): damages and slows every monster within 4 blocks."),
+        CLOCKWORK_HOUNDS("Clockwork Hounds", "bone", 45, 18, true, "Summons two hounds that fight for you for 45 seconds.");
 
         public final String title;
         final String model;
         public final int cooldownSeconds;
+        public final int manaCost;
+        public final boolean fromTome;
         public final String description;
 
-        Spell(String title, String model, int cooldownSeconds, String description) {
+        Spell(String title, String model, int cooldownSeconds, int manaCost, boolean fromTome, String description) {
             this.title = title;
             this.model = model;
             this.cooldownSeconds = cooldownSeconds;
+            this.manaCost = manaCost;
+            this.fromTome = fromTome;
             this.description = description;
         }
+    }
+
+    /** Spell level comes from how often you've cast it: a level every 10 casts, up to 10. */
+    public static int spellLevel(Store.PlayerData d, Spell s) {
+        return Math.min(10, 1 + d.spellCasts.getOrDefault(s.name(), 0) / 10);
+    }
+
+    /** From spell level 5 a spell costs a quarter less mana. */
+    public static int manaCost(Store.PlayerData d, Spell s) {
+        return spellLevel(d, s) >= 5 ? (int) Math.ceil(s.manaCost * 0.75) : s.manaCost;
     }
 
     public enum CrawlerClass {
@@ -341,10 +365,11 @@ public final class Persona {
         stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace(spell.model));
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Spell: " + spell.title)
                 .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.LIGHT_PURPLE)));
-        stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal(spell.description).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
-                Component.literal("Hold it and right-click to cast. Recharges in " + spell.cooldownSeconds + " seconds.")
-                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY)))));
+        List<Component> lore = new ArrayList<>();
+        for (String line : ItemInfo.wrap(spell.description)) lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
+        for (String line : ItemInfo.wrap("Hold it and right-click to cast. Costs " + spell.manaCost + " mana, recharges in " + spell.cooldownSeconds + " seconds."))
+            lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY)));
+        stack.set(DataComponents.LORE, new ItemLore(lore));
         stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.MAX_STACK_SIZE, 1);
         CompoundTag tag = new CompoundTag();
@@ -369,14 +394,11 @@ public final class Persona {
         }
     }
 
-    public static void giveSpell(ServerPlayer player, Spell spell) {
-        removeSpellItems(player);
-        Loot.give(player, spellItem(spell));
-    }
+
 
     // ---------------------------------------------------------------- casting
 
-    private static final Map<UUID, Long> readyAt = new HashMap<>();
+    private static final Map<String, Long> readyAt = new HashMap<>();
 
     private static List<Mob> monstersNear(ServerPlayer player, double radius) {
         AABB box = player.getBoundingBox().inflate(radius);
@@ -384,17 +406,120 @@ public final class Persona {
                 m -> m.isAlive() && m.entityTags().contains(Floor.MOB_TAG) && !(m instanceof WanderingTrader));
     }
 
-    /** Casts the spell if it has recharged. Returns true if it went off. */
-    public static boolean cast(ServerPlayer player, Spell spell, int floor) {
+    private static final String TOME_TAG = "dungeoncrawl_tome";
+
+    public static ItemStack tome(Spell spell) {
+        ItemStack stack = new ItemStack(Items.BOOK);
+        stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace("enchanted_book"));
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Spell Tome: " + spell.title)
+                .withStyle(st -> st.withItalic(false).withBold(true).withColor(ChatFormatting.AQUA)));
+        List<Component> lore = new ArrayList<>();
+        for (String line : ItemInfo.wrap(spell.description)) lore.add(Component.literal(line).withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
+        for (String line : ItemInfo.wrap("Costs " + spell.manaCost + " mana. Right-click to learn it for good; you need at least " + spell.manaCost + " max mana (raise Intelligence)."))
+            lore.add(Component.literal(line).withStyle(st -> st.withItalic(false).withColor(ChatFormatting.DARK_GRAY)));
+        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        CompoundTag tag = new CompoundTag();
+        tag.putString(TOME_TAG, spell.name());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    public static Spell tomeOf(ItemStack stack) {
+        if (stack.isEmpty() || !stack.is(Items.BOOK)) return null;
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return null;
+        String name = data.copyTag().getStringOr(TOME_TAG, "");
+        for (Spell s : Spell.values()) if (s.name().equals(name)) return s;
+        return null;
+    }
+
+    /** Reads a tome. Like in the books, a spell can't be learned if it costs more than your maximum mana. */
+    public static void learn(ServerPlayer player, ItemStack held, Spell spell, boolean inRun) {
+        Store.PlayerData d = Store.get(player.getUUID());
+        if (d.learnedSpells.contains(spell.name())) {
+            player.sendSystemMessage(Component.literal("You already know " + spell.title + ".").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        if (Stats.maxMana(d) < spell.manaCost) {
+            player.sendSystemMessage(Component.literal("The tome's words slide right off your brain. " + spell.title + " needs " + spell.manaCost
+                    + " max mana and you have " + (int) Stats.maxMana(d) + ". Put points into Intelligence and try again.").withStyle(ChatFormatting.RED));
+            return;
+        }
+        held.shrink(1);
+        d.learnedSpells.add(spell.name());
+        Announcer.say(player, "You learned " + spell.title + ". Please don't set yourself on fire with it.");
+        player.sendSystemMessage(Component.literal(spell.description).withStyle(ChatFormatting.GRAY));
+        if (inRun) Loot.give(player, spellItem(spell));
+        else player.sendSystemMessage(Component.literal("Its spell item appears in your inventory whenever you enter the dungeon.").withStyle(ChatFormatting.GRAY));
+        Announcer.sound(player, SoundEvents.ENCHANTMENT_TABLE_USE, 1.0f);
+    }
+
+    /** Hands out spell items for your class spell and every learned spell. */
+    public static void giveSpells(ServerPlayer player, CrawlerClass cls) {
+        removeSpellItems(player);
+        if (cls != null) Loot.give(player, spellItem(cls.spell));
+        Store.PlayerData d = Store.get(player.getUUID());
+        for (Spell s : Spell.values()) if (s.fromTome && d.learnedSpells.contains(s.name())) Loot.give(player, spellItem(s));
+    }
+
+    private static Vec3 lookTarget(ServerPlayer player, double range) {
         ServerLevel level = (ServerLevel) player.level();
+        Vec3 at = player.getEyePosition();
+        Vec3 step = player.getLookAngle().scale(0.5);
+        for (int i = 0; i < range * 2; i++) {
+            Vec3 next = at.add(step);
+            if (!level.getBlockState(net.minecraft.core.BlockPos.containing(next)).isAir()) break;
+            at = next;
+        }
+        return at;
+    }
+
+    /** Clockwork Hounds currently out, with the tick they vanish. */
+    private static final Map<UUID, Long> hounds = new HashMap<>();
+    public static final String SUMMON_TAG = "dungeoncrawl_summon";
+
+    public static void tick(net.minecraft.server.MinecraftServer server) {
+        if (hounds.isEmpty()) return;
+        long now = server.getTickCount();
+        ServerLevel level = server.getLevel(DungeonCrawl.DUNGEON);
+        hounds.entrySet().removeIf(e -> {
+            net.minecraft.world.entity.Entity hound = level == null ? null : level.getEntity(e.getKey());
+            if (hound == null || !hound.isAlive()) return true;
+            if (now >= e.getValue()) {
+                ((ServerLevel) hound.level()).sendParticles(ParticleTypes.POOF, hound.getX(), hound.getY() + 0.5, hound.getZ(), 8, 0.3, 0.3, 0.3, 0.02);
+                hound.discard();
+                return true;
+            }
+            if (hound instanceof Mob m && (m.getTarget() == null || !m.getTarget().isAlive())) {
+                List<Mob> near = hound.level().getEntitiesOfClass(Mob.class, hound.getBoundingBox().inflate(12),
+                        x -> x.isAlive() && x.entityTags().contains(Floor.MOB_TAG) && !(x instanceof WanderingTrader));
+                if (!near.isEmpty()) m.setTarget(near.get(0));
+            }
+            return false;
+        });
+    }
+
+    /** Casts the spell if there's enough mana and it has recharged. Returns true if it went off. */
+    public static boolean cast(ServerPlayer player, Run.Member member, Spell spell) {
+        ServerLevel level = (ServerLevel) player.level();
+        Store.PlayerData d = Store.get(player.getUUID());
+        int floor = member.floor;
         long now = level.getServer().getTickCount();
-        long ready = readyAt.getOrDefault(player.getUUID(), 0L);
+        long ready = readyAt.getOrDefault(player.getUUID() + spell.name(), 0L);
         if (now < ready) {
             player.sendSystemMessage(Component.literal(spell.title + " recharges in " + ((ready - now + 19) / 20) + "s")
                     .withStyle(ChatFormatting.GRAY), true);
             return false;
         }
-        float power = 5 + floor;
+        int cost = manaCost(d, spell);
+        if (member.mana < cost) {
+            player.sendSystemMessage(Component.literal("Not enough mana for " + spell.title + ": it costs " + cost + ", you have " + (int) member.mana + ".")
+                    .withStyle(ChatFormatting.AQUA), true);
+            return false;
+        }
+        double mult = (1 + 0.08 * (spellLevel(d, spell) - 1)) * Stats.spellPower(d);
+        float power = (float) ((5 + floor) * mult);
         switch (spell) {
             case GROUND_SLAM -> {
                 for (Mob m : monstersNear(player, 4)) {
@@ -409,7 +534,7 @@ public final class Persona {
                 for (int i = -2; i <= 2; i++) {
                     Arrow arrow = new Arrow(level, player, new ItemStack(Items.ARROW), null);
                     arrow.shootFromRotation(player, player.getXRot(), player.getYRot() + i * 8f, 0f, 2.6f, 1f);
-                    arrow.setBaseDamage(2.0 + floor * 0.3);
+                    arrow.setBaseDamage((2.0 + floor * 0.3) * mult);
                     arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
                     level.addFreshEntity(arrow);
                 }
@@ -430,15 +555,15 @@ public final class Persona {
                 level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.8f, 1.2f);
             }
             case HEX_BOLT -> {
-                Vec3 eye = player.getEyePosition();
+                Vec3 at = player.getEyePosition();
                 Vec3 step = player.getLookAngle().scale(0.5);
-                Vec3 at = eye;
                 Mob hit = null;
+                List<Mob> near = monstersNear(player, 17);
                 for (int i = 0; i < 32 && hit == null; i++) {
                     at = at.add(step);
                     if (!level.getBlockState(net.minecraft.core.BlockPos.containing(at)).isAir()) break;
                     level.sendParticles(ParticleTypes.WITCH, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-                    for (Mob m : monstersNear(player, 17)) {
+                    for (Mob m : near) {
                         if (m.getBoundingBox().inflate(0.4).contains(at)) {
                             hit = m;
                             break;
@@ -459,10 +584,75 @@ public final class Persona {
                 level.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1, player.getZ(), 30, 0.8, 0.8, 0.8, 0.02);
                 level.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8f, 1.0f);
             }
+            case MENDING -> {
+                float heal = (float) (6 * mult);
+                for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, player.getBoundingBox().inflate(8), p -> p.isAlive() && !p.isSpectator())) {
+                    p.heal(heal);
+                    level.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.8, p.getZ(), 4, 0.4, 0.3, 0.4, 0);
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.2f);
+            }
+            case BLINK_STEP -> {
+                Vec3 to = lookTarget(player, 12);
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1, player.getZ(), 20, 0.3, 0.6, 0.3, 0.05);
+                player.teleportTo(to.x, Math.floor(to.y - player.getEyeHeight() + 0.6), to.z);
+                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.2f);
+            }
+            case LANTERN -> {
+                for (Mob m : monstersNear(player, 32)) m.addEffect(new MobEffectInstance(MobEffects.GLOWING, (int) (400 * mult), 0));
+                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1200, 0, false, false, true));
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.6f, 1.6f);
+            }
+            case DREAD -> {
+                for (Mob m : monstersNear(player, 7)) {
+                    Vec3 away = m.position().subtract(player.position()).normalize();
+                    m.push(away.x * 1.5, 0.3, away.z * 1.5);
+                    m.setTarget(null);
+                    m.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, (int) (100 * mult), 1));
+                    m.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, (int) (100 * mult), 0));
+                }
+                level.sendParticles(ParticleTypes.SCULK_SOUL, player.getX(), player.getY() + 1, player.getZ(), 20, 2.5, 0.5, 2.5, 0.02);
+                level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.PLAYERS, 0.5f, 1.6f);
+            }
+            case FROST_STORM -> {
+                Vec3 at = lookTarget(player, 20);
+                AABB box = new AABB(at, at).inflate(4);
+                for (Mob m : level.getEntitiesOfClass(Mob.class, box, x -> x.isAlive() && x.entityTags().contains(Floor.MOB_TAG) && !(x instanceof WanderingTrader))) {
+                    m.hurtServer(level, player.damageSources().indirectMagic(player, player), power);
+                    m.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 2));
+                }
+                level.sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y + 1.5, at.z, 80, 3, 1.5, 3, 0.05);
+                level.playSound(null, net.minecraft.core.BlockPos.containing(at), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1f, 0.6f);
+            }
+            case CLOCKWORK_HOUNDS -> {
+                for (int i = 0; i < 2; i++) {
+                    net.minecraft.world.entity.animal.wolf.Wolf wolf = net.minecraft.world.entity.EntityTypes.WOLF.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+                    if (wolf == null) continue;
+                    wolf.snapTo(player.getX() + (i == 0 ? 1 : -1), player.getY(), player.getZ(), player.getYRot(), 0);
+                    wolf.tame(player);
+                    AttributeInstance hp = wolf.getAttribute(Attributes.MAX_HEALTH);
+                    if (hp != null) hp.setBaseValue(20 + 6 * floor);
+                    AttributeInstance dmg = wolf.getAttribute(Attributes.ATTACK_DAMAGE);
+                    if (dmg != null) dmg.setBaseValue((3 + floor) * mult);
+                    wolf.setHealth(wolf.getMaxHealth());
+                    wolf.setCustomName(Component.literal("Clockwork Hound").withStyle(ChatFormatting.GOLD));
+                    wolf.addTag(SUMMON_TAG);
+                    level.addFreshEntity(wolf);
+                    hounds.put(wolf.getUUID(), now + 900);
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.WOLF_SHAKE, SoundSource.PLAYERS, 1f, 1.4f);
+            }
         }
-        readyAt.put(player.getUUID(), now + spell.cooldownSeconds * 20L);
+        member.mana -= cost;
+        readyAt.put(player.getUUID() + spell.name(), now + spell.cooldownSeconds * 20L);
         ItemStack held = player.getMainHandItem();
-        if (spellOf(held) != null) player.getCooldowns().addCooldown(held, spell.cooldownSeconds * 20);
+        if (spellOf(held) == spell) player.getCooldowns().addCooldown(held, spell.cooldownSeconds * 20);
+        int before = spellLevel(d, spell);
+        d.spellCasts.merge(spell.name(), 1, Integer::sum);
+        int after = spellLevel(d, spell);
+        if (after > before) {
+            Announcer.say(player, spell.title + " is now level " + after + "." + (after == 5 ? " It costs a quarter less mana from now on." : " A little stronger. Try not to let it go to your head."));
+        }
         Achievement.grant(player, Achievement.FIRST_SPELL);
         return true;
     }

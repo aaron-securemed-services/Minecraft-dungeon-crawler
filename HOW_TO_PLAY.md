@@ -20,9 +20,11 @@ first.
 | `/crawl stop` | End the crawl for everyone in it (whoever started it, or an operator) |
 | `/crawl choose` | On floor 3 and deeper: show the race and class menu |
 | `/crawl race <name>` / `/crawl class <name>` | Pick a race or class by typing instead of clicking |
-| `/crawl spell` | Get your class spell back if you lost or dropped it |
+| `/crawl spell` | Get your spell items back if you lost or dropped them |
+| `/crawl stats` | Your level, stats (with buttons to spend points), skills, followers, spells and achievements |
+| `/crawl stat <stat> [points]` | Spend stat points, in a start or safe room |
+| `/crawl hud` | Turn the side panel on or off |
 | `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
-| `/crawl stats` | Your level, kills, deaths, deepest floor and achievements |
 
 ## The goal of each floor
 
@@ -71,13 +73,23 @@ with a full timer. Lives, race, class and levels are kept; ghosts come back with
 
 ## Reading the screen
 
+- **Side panel (right of the screen):** your crawler interface. It shows the floor, time left
+  before collapse, rooms cleared, whether the stairs are open, your lives, mana, level and
+  followers, and any stat points waiting to be spent. At the bottom it explains **whatever you're
+  holding**, in short lines, so you don't have to open your inventory to read a description.
+  Type **`/crawl hud`** to switch it off or back on. (F1 hides everything, as usual.) With the
+  panel off, a one-line summary shows above your hotbar instead.
 - **Top bar:** the floor, its theme, and time left before collapse. It turns yellow when time is
   getting short and red in the last minute.
 - **Red bar** (during a boss fight): the guardian's health.
-- **Line above your hotbar:** `Floor 3 | Rooms 4/14 | Lives 4 | Lv.6 (120/607 xp) | STAIRS OPEN`.
-  That's rooms cleared out of rooms with monsters, your lives, your crawler level and XP, and
-  whether the stairwell is open.
-- **[OVERSEER] messages in chat:** warnings, jokes, and news about your party.
+- **Experience bar:** inside the dungeon it shows your **mana** (the number is how much you have,
+  the bar how full it is). Your normal Minecraft experience is put aside and given back when you
+  leave.
+- **Health bars over monsters:** every monster shows `■■■■■■■■■■ 14` after its name once it's been
+  hit, green, then yellow, then red. Elites, district bosses and guardians show theirs all the
+  time.
+- **[OVERSEER] messages in chat:** warnings, jokes, recaps between floors, and news about your
+  party.
 
 ## Rooms
 
@@ -114,32 +126,141 @@ Emeralds are the dungeon's money. You get them for:
 - guardians (a big pile),
 - treasure chests and loot boxes.
 
-Right-click the **Quartermaster** in a start or safe room to trade:
+Every start and safe room has two traders, standing either side of the middle. Right-click them
+to trade.
 
-| Item | Price (emeralds) | Available |
+### The Quartermaster (buy)
+
+His stock grows the deeper you are:
+
+| Floors | Weapons and armour | Other |
 | --- | --- | --- |
-| 4 bread | 2 | always |
-| 4 cooked beef | 4 | always |
-| 16 arrows | 4 | always |
-| Potion of Healing | 6 | always |
-| Shield | 8 | always |
-| Bow | 10 | always |
-| Golden apple | 12 | always |
-| Bronze Loot Box | 15 | always |
-| Silver Loot Box | 40 | always |
-| Totem of Undying | 64 | floor 4 and deeper |
-| Gold Loot Box | 100 | floor 5 and deeper |
-| Platinum Loot Box | 128 | floor 12 and deeper |
+| all | copper sword (4), copper spear (5), iron sword (8), shield (8), bow (10), crossbow (12) | bread, beef, arrows, healing potion, golden apple, bomb parts, Lobber Bombs, Smoke Curtains, Bronze (15) and Silver (40) loot boxes, Locker Deeds, Bedroll |
+| 3+ | iron axe, iron spear, iron armour (6–12), spectral arrows | splash healing, Fire Jugs |
+| 4+ | trident (30) | Totem of Undying (64) |
+| 5+ | diamond sword, axe and spear (22–24), Power II bow, Multishot crossbow, diamond armour (20–32) | strength potion, Sticky Lobbers, Gold Loot Box (100) |
+| 7+ | | Fuse Sticks |
+| 9+ | Sharpness III diamond sword (40), mace (48), netherite sword (80), Protection II diamond chestplate (48) | |
+| 12+ | netherite chestplate (100) | Platinum Loot Box (128) |
+
+Prices over 64 emeralds take two stacks in the trade window.
+
+### The Pawnbroker (sell)
+
+The Pawnbroker buys spare weapons, armour, golden apples and totems for about a third of what the
+Quartermaster charges: for example 3 for an iron sword, 8 for a diamond sword, 11 for a diamond
+chestplate. Pick a trade in his list and put the item in the slot.
 
 ### What else can I do with emeralds?
 
-Emeralds are only for the Quartermaster. You can't craft anything with them, and there's no
-crafting in the dungeon: you can't place blocks there, so there's no crafting table, and the
-dungeon doesn't drop crafting materials. Everything you get comes from fighting, loot boxes,
-treasure chests and the shop. (The emeralds you carry home are normal emeralds, so you can trade
-them with villagers or craft an emerald block in your own world.)
+Emeralds are for these two traders. The emeralds you carry home are normal emeralds, so you can
+trade them with villagers or craft an emerald block in your own world.
+
+## Your personal space: locker and bedroll
+
+- **Locker Deed (15 emeralds):** right-click it to get a **personal locker with 9 slots**. Open it
+  at the **barrel** in any start or safe room. What you put in stays there between floors, deaths
+  and runs, so keep a backup weapon and armour in it. **Locker Upgrades** take it to 27 slots (40)
+  and then 54 slots (90).
+- **Bedroll (20 emeralds):** right-click it once to unpack it for good. After that, when you die
+  you respawn in the **last start or safe room you walked through** on that floor, instead of the
+  start room. Pair it with the locker: die, and wake up next to your backup gear.
+
+## Bombs and crafting
+
+Like a certain crawler in the books, you can make your own bombs. Monsters drop **bomb parts**
+(gunpowder, iron nuggets, string, coal, paper, glass bottles, slime balls), and the Quartermaster
+sells them too. Craft in your inventory's 2×2 grid (**E**) or at the **crafting table** in every
+start and safe room. The recipes show up in the green recipe book.
+
+| Bomb | Recipe (any order) | What it does |
+| --- | --- | --- |
+| **Lobber Bomb** ×2 | 2 gunpowder, 1 iron nugget, 1 string | Bursts on impact; hurts monsters within 3 blocks |
+| **Smoke Curtain** ×2 | 1 gunpowder, 1 coal, 1 paper | 8-second cloud: monsters inside can't see you, slow down and lose track of you |
+| **Fire Jug** | 1 glass bottle, 1 gunpowder, 1 coal, 1 string | Small blast, then the ground burns for a few seconds and sets monsters on fire |
+| **Sticky Lobber** | 2 gunpowder, 1 iron nugget, 1 slime ball | Sticks to the monster it hits and blows up on it 2 seconds later |
+| **Fuse Stick** | 3 gunpowder, 1 paper | 3-second fuse, then a big blast (5 blocks). Get back! |
+
+**Throw a bomb by holding it and right-clicking.** Blasts hurt every monster in range (less at the
+edge) and push them back. They don't hurt your friends, but **they can hurt you** if you're
+standing too close. Bombs scale with the floor, so they stay useful deep down.
+
+**Explosives Handling** is a skill that grows every time you throw a bomb, and faster when a bomb
+gets a kill. Each level makes your bombs hit harder and a bit wider, and hurts you less. It's kept
+between runs and shows in `/crawl stats`.
+
+## Stats and mana
+
+Every crawler has five stats, starting at 5:
+
+| Stat | What each point does |
+| --- | --- |
+| **Strength** | +0.4 melee damage |
+| **Constitution** | +half a heart of max health |
+| **Dexterity** | faster movement and faster swings (up to a limit) |
+| **Intelligence** | +2 max mana, faster mana regeneration, +3% spell power |
+| **Charisma** | +5% followers from everything you do |
+
+Every crawler level gives **3 stat points**. As in the books, points pile up until you've picked a
+race and class on floor 3, and you can **only spend them while standing in a start or safe room**.
+Type `/crawl stats` and click the green **[+1]** buttons, or type `/crawl stat strength 2`.
+Stats are kept between runs.
+
+**Mana** refills over time (faster with Intelligence) and is spent on spells. You start with 15.
+
+## Spells and spell tomes
+
+Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
+which turn up in Silver loot boxes and better. Right-click a tome to learn its spell for good:
+from then on its spell item appears in your inventory whenever you're in the dungeon.
+**You can only learn a spell if its mana cost fits in your max mana**, so a big spell may need
+some Intelligence first.
+
+Spells **level up as you use them** (a level every 10 casts, up to 10). Each level makes the spell
+stronger, and from level 5 it costs a quarter less mana. `/crawl stats` lists your spells and
+their levels.
+
+| Tome spell | Mana | Recharge | What it does |
+| --- | --- | --- | --- |
+| **Mending** | 8 | 8 s | Heals you and every crawler within 8 blocks |
+| **Blink Step** | 6 | 6 s | Teleports you up to 12 blocks where you're looking |
+| **Lantern** | 4 | 20 s | Lights up every monster within 32 blocks through walls; you see in the dark |
+| **Dread** | 7 | 12 s | Monsters within 7 blocks panic: pushed away, slowed and weakened |
+| **Frost Storm** | 12 | 10 s | Ice storm where you look: damages and slows every monster within 4 blocks |
+| **Clockwork Hounds** | 18 | 45 s | Two hounds fight for you for 45 seconds (needs Intelligence 7+ to learn) |
+
+Class spells cost mana too: Ground Slam 8, Arrow Volley 6, Iron Skin 10, Blink Dash 4, Hex Bolt 3,
+Smoke Bomb 8.
+
+## Monsters: elites, district bosses and guardians
+
+- **Elites** have a gold title (*Elite Swift*, *Armored*, *Hulking* or *Frenzied*): much more health
+  and a special trait. They drop more emeralds, always drop bomb parts, and are worth more XP and
+  followers. They get more common deeper down.
+- **District bosses** (floor 2 and deeper; one per floor, two on big floors) are glowing, named
+  mini-bosses in an ordinary monster room. Kill one and everyone on the floor gets a **Boss Box**
+  and a **Stairwell Map**: a compass that points at the floor's stairwell. The map disappears when
+  you leave the floor.
+- **Guardians** are the floor bosses on the stairwell, as before.
+
+## Followers and sponsors
+
+The audience is watching. You gain **followers** for kills (double for bomb kills, triple for
+elites), clearing rooms, guardians, district bosses, achievements, and even for dying (it's good
+television). Charisma makes every gain bigger.
+
+- **Follower milestones** (100, 250, 500, 1k, 2.5k, 5k, 10k, 25k, 50k, 100k) each pay out a
+  **Fan Box**, getting better as you get more famous.
+- From **floor 4**, a big enough audience (1k, 5k and 25k followers) attracts **sponsors**, up to
+  three. Each time you reach a new floor, each sponsor may send you a **Sponsor Box**.
+
+Followers are kept between runs.
 
 ## Loot boxes
+
+Loot boxes come in six tiers: **Bronze, Silver, Gold, Platinum, Legendary and Celestial**, and in
+different kinds (Loot, Boss, Fan, Sponsor, Achievement). The tier decides what's inside; the kind
+just says where it came from.
 
 Loot boxes look like coloured shulker boxes with a shimmer. **Hold one and right-click** to open
 it. What's inside goes straight into your inventory, and chat lists each item with a one-line
@@ -150,11 +271,14 @@ its tooltip: open your inventory (**E**) and hover over it.
 | --- | --- | --- |
 | **Bronze** | Early achievements, level-ups, floor 1–3 treasure | A basic weapon or armour piece, some food or a healing potion, 3–6 emeralds |
 | **Silver** | Achievements, every 5th level, floor 4–8 treasure | Enchanted iron gear, a crossbow or iron armour, a golden apple or strong potion, a splash healing potion, 8–15 emeralds |
-| **Gold** | Achievements, every 10th level, floor 9–13 treasure | Enchanted diamond gear, golden apples or a strength potion, sometimes a Totem of Undying, 20–31 emeralds |
-| **Platinum** | Big achievements, floor 14–18 treasure, winning | Enchanted netherite gear, a mace or a Power V bow, a Totem of Undying, golden apples, 40–63 emeralds |
+| **Gold** | Achievements, every 10th level, floor 9–12 treasure | Enchanted diamond gear, golden apples or a strength potion, sometimes a Totem of Undying, 20–31 emeralds |
+| **Platinum** | Big achievements, floor 13–15 treasure | Enchanted netherite gear, a mace or a Power V bow, a Totem of Undying, golden apples, 40–63 emeralds |
 
-Guardians also drop a loot box for everyone on the floor, one tier better than that floor's
-treasure.
+| **Legendary** | Floor 16–18 treasure, deep guardians, big follower milestones | Top-enchanted netherite gear, a totem, enchanted golden apples, Fuse Sticks, lots of emeralds, always a spell tome |
+| **Celestial** | Clearing the whole dungeon | Everything in a Legendary box plus more netherite armour, another totem and another tome |
+
+Smaller boxes also sometimes hold bombs and bomb parts; Silver and better can hold spell tomes.
+Guardians drop a loot box for everyone on the floor, one tier better than that floor's treasure.
 
 ## Race and class (floor 3)
 
@@ -218,7 +342,7 @@ Deeper floors are worth more.
 
 Each level up:
 
-- adds **half a heart** of max health inside the dungeon, up to 10 extra hearts,
+- gives you **3 stat points** to spend (see Stats and mana),
 - heals you a little,
 - gives you a **loot box**: Bronze, Silver every 5th level, Gold every 10th.
 
@@ -231,7 +355,7 @@ Each achievement is earned once per player and pays out a loot box. `/crawl stat
 you have; the rest show as `???`.
 
 <details>
-<summary>Show all 22 achievements (spoilers)</summary>
+<summary>Show all 26 achievements (spoilers)</summary>
 
 | Achievement | How to earn it | Reward |
 | --- | --- | --- |
@@ -256,7 +380,11 @@ you have; the rest show as `???`.
 | No Way But Down | Reach floor 5 | Gold |
 | Deep End | Reach floor 9 | Platinum |
 | Unlucky Thirteen | Reach floor 13 | Platinum |
-| Dungeon Champion | Clear floor 18 | Platinum |
+| Demolitions Expert | Reach Explosives Handling 5 | Silver |
+| Under New Management | Kill a district boss | Silver |
+| Internet Famous | Reach 1,000 followers | Gold |
+| Brought To You By | Get a sponsor | Gold |
+| Dungeon Champion | Clear floor 18 | Celestial |
 
 </details>
 
@@ -306,8 +434,8 @@ These need **Allow Commands** turned on for the world.
 
 ## Good to know
 
-- Inside the dungeon you're in **Adventure mode**: you can't break or place blocks, so there's no
-  building or crafting down there.
+- Inside the dungeon you're in **Adventure mode**: you can't break or place blocks. You can still
+  craft bombs in your inventory or at the crafting tables in safe rooms.
 - You go in with your normal inventory plus a starter kit: a stone sword, a shield, a set of
   leather armour, 8 bread and 4 emeralds. The shield and armour go straight onto you if those
   slots are empty. For a fair run, use a fresh world or empty your pockets first.

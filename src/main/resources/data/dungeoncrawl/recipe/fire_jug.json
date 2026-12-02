@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "minecraft:gunpowder",
+    "minecraft:coal",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "minecraft:snowball",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Fire Jug",
+        "italic": false,
+        "bold": true,
+        "color": "#FF5722"
+      },
+      "minecraft:item_model": "minecraft:honey_bottle",
+      "minecraft:custom_data": {
+        "dungeoncrawl_bomb": "FIRE_JUG"
+      }
+    }
+  }
+}

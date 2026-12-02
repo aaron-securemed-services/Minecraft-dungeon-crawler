@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:gunpowder",
+    "minecraft:gunpowder",
+    "minecraft:iron_nugget",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "minecraft:snowball",
+    "count": 2,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Lobber Bomb",
+        "italic": false,
+        "bold": true,
+        "color": "#FF8A3D"
+      },
+      "minecraft:item_model": "minecraft:fire_charge",
+      "minecraft:custom_data": {
+        "dungeoncrawl_bomb": "LOBBER"
+      }
+    }
+  }
+}

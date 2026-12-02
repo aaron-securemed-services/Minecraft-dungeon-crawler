@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,6 +63,8 @@ public final class Floor {
         RoomType type = RoomType.MONSTER;
         boolean activated;
         boolean cleared;
+        /** A room with a district boss: a named mini-boss that carries a map to the stairs. */
+        boolean district;
         final Set<UUID> mobs = new HashSet<>();
 
         Room(int cx, int cz) {
@@ -196,6 +199,10 @@ public final class Floor {
         }
         int treasures = Math.max(1, rest.size() / 5);
         for (; i < treasures && i < rest.size(); i++) rest.get(i).type = RoomType.TREASURE;
+        if (number >= 2) {
+            int districts = grid >= 5 ? 2 : 1;
+            for (int d = 0; d < districts && i < rest.size(); d++, i++) rest.get(i).district = true;
+        }
     }
 
     private void connect(int ax, int az, int bx, int bz) {
@@ -269,6 +276,9 @@ public final class Floor {
                 if (room.isHaven()) {
                     BlockState beacon = Blocks.SEA_LANTERN.defaultBlockState();
                     for (int[] c : new int[][]{{8, 2}, {8, 14}, {2, 8}, {14, 8}}) set(pos, ox + c[0], BASE_Y, oz + c[1], beacon);
+                    // The crawlers' corner: a crafting table for bombs and a barrel that opens your locker.
+                    set(pos, ox + 8, BASE_Y + 1, oz + 4, Blocks.CRAFTING_TABLE.defaultBlockState());
+                    set(pos, ox + 8, BASE_Y + 1, oz + 12, Blocks.BARREL.defaultBlockState());
                 } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
                     BlockState pillar = theme.pillar.defaultBlockState();
                     for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {
@@ -492,6 +502,14 @@ public final class Floor {
                 for (int i = 0; i < count; i++) {
                     spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
                 }
+                if (room.district) {
+                    Mob boss = spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party, Kind.DISTRICT);
+                    if (boss != null) {
+                        districtBosses.add(boss.getUUID());
+                        Announcer.say(run.playersOnFloor(number, false), "District boss: " + districtNames.get(boss.getUUID())
+                                + ". Word is it carries a map to the stairs. Word is also that it bites.");
+                    }
+                }
             }
             case BOSS -> {
                 Mob boss = spawnMob(room, theme.boss, trigger, true, party);
@@ -515,20 +533,26 @@ public final class Floor {
     }
 
     private void spawnTrader(Room room) {
+        spawnTrader(room, 3.5, 90f, "Dungeon Quartermaster", "Sells gear, bombs, lockers and boxes", Loot.shopOffers(number, level));
+        spawnTrader(room, -3.5, -90f, "Pawnbroker", "Buys your spare gear", Loot.pawnOffers());
+    }
+
+    private void spawnTrader(Room room, double dx, float yaw, String name, String what, net.minecraft.world.item.trading.MerchantOffers stock) {
         WanderingTrader trader = EntityTypes.WANDERING_TRADER.create(level, EntitySpawnReason.EVENT);
         if (trader == null) return;
         BlockPos c = room.center();
-        trader.snapTo(c.getX() + 3.5, c.getY(), c.getZ() + 0.5, 90f, 0f);
+        trader.snapTo(c.getX() + 0.5 + dx, c.getY(), c.getZ() + 0.5, yaw, 0f);
         trader.setNoAi(true);
         trader.setPermanentlyInvulnerable(true);
         trader.setPersistenceRequired();
         trader.setDespawnDelay(0);
         trader.setSilent(true);
-        trader.setCustomName(Component.literal("Dungeon Quartermaster").withStyle(ChatFormatting.GREEN));
+        trader.setCustomName(Component.literal(name).withStyle(ChatFormatting.GREEN)
+                .append(Component.literal(" (" + what + ")").withStyle(ChatFormatting.GRAY)));
         trader.setCustomNameVisible(true);
         trader.addTag(MOB_TAG);
         trader.getOffers().clear();
-        trader.getOffers().addAll(Loot.shopOffers(number));
+        trader.getOffers().addAll(stock);
         level.addFreshEntity(trader);
         traders.add(trader.getUUID());
     }
@@ -546,7 +570,28 @@ public final class Floor {
         return room.center();
     }
 
+    enum Kind { NORMAL, ELITE, DISTRICT, GUARDIAN }
+
+    static final List<String> ELITE_TITLES = List.of("Swift", "Armored", "Hulking", "Frenzied");
+    static final List<String> DISTRICT_NAMES = List.of("Gristle the Mean", "Old Mother Rot", "Spindleshanks", "Captain Bunions",
+            "The Tax Man", "Big Ugly Dennis", "Lady Pustule", "Sir Reginald Gutworth", "Knuckles McGee", "The Damp Baron");
+
+    final java.util.Set<UUID> districtBosses = new java.util.HashSet<>();
+    final java.util.Set<UUID> elites = new java.util.HashSet<>();
+    final Map<UUID, String> districtNames = new HashMap<>();
+    /** Each monster's name without its health bar, so the bar can be redrawn as it takes damage. */
+    final Map<UUID, Component> baseNames = new HashMap<>();
+    /** For the Overseer's recap when the party moves on. */
+    final Map<String, Integer> killsBy = new HashMap<>();
+    int deaths;
+    int startAge;
+
     private Mob spawnMob(Room room, EntityType<? extends Mob> type, ServerPlayer trigger, boolean isBoss, int party) {
+        Kind kind = isBoss ? Kind.GUARDIAN : rng.nextDouble() < Math.min(0.2, 0.05 + 0.01 * number) ? Kind.ELITE : Kind.NORMAL;
+        return spawnMob(room, type, trigger, isBoss, party, kind);
+    }
+
+    private Mob spawnMob(Room room, EntityType<? extends Mob> type, ServerPlayer trigger, boolean isBoss, int party, Kind kind) {
         Mob mob = type.create(level, EntitySpawnReason.EVENT);
         if (mob == null) return null;
         BlockPos spot = isBoss ? room.center() : spawnSpot(room, trigger);
@@ -568,21 +613,90 @@ public final class Floor {
             if (scale != null) scale.setBaseValue(type == EntityTypes.RAVAGER ? 1.25 : 1.8);
             AttributeInstance follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
             if (follow != null) follow.setBaseValue(48);
-            mob.setCustomName(Component.literal(theme.bossName).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            baseNames.put(mob.getUUID(), Component.literal(theme.bossName).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            mob.setCustomNameVisible(true);
+        } else if (kind == Kind.DISTRICT) {
+            if (health != null) health.setBaseValue((30 + 20 * number) * (1.0 + 0.5 * (party - 1)));
+            if (damage != null) damage.setBaseValue(damage.getBaseValue() * damageScale * 1.3);
+            AttributeInstance scale = mob.getAttribute(Attributes.SCALE);
+            if (scale != null) scale.setBaseValue(1.4);
+            String name = DISTRICT_NAMES.get(rng.nextInt(DISTRICT_NAMES.size()));
+            districtNames.put(mob.getUUID(), name);
+            baseNames.put(mob.getUUID(), Component.literal("District Boss ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(name).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+            mob.setGlowingTag(true);
             mob.setCustomNameVisible(true);
         } else {
             if (health != null) health.setBaseValue(health.getBaseValue() * healthScale);
             if (damage != null) damage.setBaseValue(damage.getBaseValue() * damageScale);
-            mob.setCustomName(Component.literal("Lv." + number + " ").withStyle(ChatFormatting.GRAY)
-                    .append(type.getDescription().copy().withColor(theme.color)));
+            MutableComponent name = Component.literal("Lv." + number + " ").withStyle(ChatFormatting.GRAY);
+            if (kind == Kind.ELITE) {
+                String title = ELITE_TITLES.get(rng.nextInt(ELITE_TITLES.size()));
+                elites.add(mob.getUUID());
+                mob.addTag("dungeoncrawl_elite");
+                if (health != null) health.setBaseValue(health.getBaseValue() * 1.8);
+                switch (title) {
+                    case "Swift" -> mob.addEffect(new MobEffectInstance(MobEffects.SPEED, MobEffectInstance.INFINITE_DURATION, 1));
+                    case "Armored" -> mob.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, MobEffectInstance.INFINITE_DURATION, 0));
+                    case "Frenzied" -> mob.addEffect(new MobEffectInstance(MobEffects.STRENGTH, MobEffectInstance.INFINITE_DURATION, 0));
+                    default -> {
+                        AttributeInstance scale = mob.getAttribute(Attributes.SCALE);
+                        if (scale != null) scale.setBaseValue(1.3);
+                        if (health != null) health.setBaseValue(health.getBaseValue() * 1.3);
+                    }
+                }
+                name.append(Component.literal("Elite " + title + " ").withStyle(ChatFormatting.GOLD));
+                mob.setCustomNameVisible(true);
+            }
+            name.append(type.getDescription().copy().withColor(theme.color));
+            baseNames.put(mob.getUUID(), name);
         }
         mob.setHealth(mob.getMaxHealth());
+        updateHealthName(mob);
 
         level.addFreshEntityWithPassengers(mob);
         if (trigger != null && trigger.isAlive()) mob.setTarget(trigger);
         room.mobs.add(mob.getUUID());
         mobRooms.put(mob.getUUID(), room);
         return mob;
+    }
+
+    /** Redraws the monster's name with a health bar after it. */
+    void updateHealthName(Mob mob) {
+        Component base = baseNames.get(mob.getUUID());
+        if (base == null) return;
+        float frac = Math.max(0, Math.min(1, mob.getHealth() / mob.getMaxHealth()));
+        int filled = Math.round(frac * 10);
+        ChatFormatting color = frac > 0.6 ? ChatFormatting.GREEN : frac > 0.3 ? ChatFormatting.YELLOW : ChatFormatting.RED;
+        mob.setCustomName(base.copy().append(" ")
+                .append(Component.literal("■".repeat(filled)).withStyle(color))
+                .append(Component.literal("■".repeat(10 - filled)).withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal(" " + (int) Math.ceil(mob.getHealth())).withStyle(ChatFormatting.WHITE)));
+    }
+
+    /** Called when a monster on this floor is hurt: show its health bar. */
+    boolean onMobDamaged(LivingEntity entity) {
+        if (!(entity instanceof Mob mob) || !baseNames.containsKey(mob.getUUID())) return false;
+        updateHealthName(mob);
+        if (mob.isAlive()) mob.setCustomNameVisible(true);
+        return true;
+    }
+
+    /** A compass that points at this floor's stairwell. */
+    ItemStack stairsCompass() {
+        ItemStack compass = new ItemStack(Items.COMPASS);
+        compass.set(net.minecraft.core.component.DataComponents.LODESTONE_TRACKER, new net.minecraft.world.item.component.LodestoneTracker(
+                java.util.Optional.of(net.minecraft.core.GlobalPos.of(DungeonCrawl.DUNGEON, bossRoom.center())), false));
+        compass.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Stairwell Map (Floor " + number + ")")
+                .withStyle(st -> st.withItalic(false).withColor(ChatFormatting.YELLOW)));
+        java.util.List<Component> lore = new ArrayList<>();
+        for (String line : ItemInfo.wrap("Points at this floor's stairwell, where the guardian waits. Only works on floor " + number + "."))
+            lore.add(Component.literal(line).withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
+        compass.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore));
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString(Run.FLOOR_ITEM_TAG, "map");
+        compass.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        return compass;
     }
 
     // ---------------------------------------------------------------- things dying
@@ -593,11 +707,18 @@ public final class Floor {
         if (room == null) return false;
         room.mobs.remove(entity.getUUID());
         boolean wasBoss = entity.getUUID().equals(bossId);
+        boolean elite = elites.remove(entity.getUUID());
+        boolean district = districtBosses.remove(entity.getUUID());
+        baseNames.remove(entity.getUUID());
 
-        if (rng.nextInt(2) == 0 || wasBoss) {
-            entity.spawnAtLocation(level, Loot.coins(wasBoss ? 10 + 5 * number : 1 + number / 3));
+        if (rng.nextInt(2) == 0 || wasBoss || elite || district) {
+            int coins = wasBoss ? 10 + 5 * number : district ? 6 + 3 * number : 1 + number / 3;
+            entity.spawnAtLocation(level, Loot.coins(elite ? coins * 3 : coins));
         }
+        // Bomb parts: monsters carry odds and ends.
+        if (elite || district || rng.nextInt(100) < 35) entity.spawnAtLocation(level, Bombs.randomPart(rng));
         run.onKill(this, entity, source, wasBoss);
+        if (district) run.onDistrictBossKill(this, districtNames.getOrDefault(entity.getUUID(), "the district boss"));
 
         if (wasBoss) {
             bossId = null;

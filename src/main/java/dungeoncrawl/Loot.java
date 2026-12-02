@@ -38,7 +38,9 @@ public final class Loot {
         BRONZE("Bronze", 0xcd7f32, "brown_shulker_box"),
         SILVER("Silver", 0xc8d0d8, "light_gray_shulker_box"),
         GOLD("Gold", 0xffd24a, "yellow_shulker_box"),
-        PLATINUM("Platinum", 0x7ef0e6, "cyan_shulker_box");
+        PLATINUM("Platinum", 0x7ef0e6, "cyan_shulker_box"),
+        LEGENDARY("Legendary", 0xff9f1c, "orange_shulker_box"),
+        CELESTIAL("Celestial", 0xe8e3ff, "white_shulker_box");
 
         public final String label;
         public final int color;
@@ -57,15 +59,20 @@ public final class Loot {
 
         /** The box tier a treasure room on this floor pays out. */
         public static Tier forFloor(int floor) {
-            return floor >= 14 ? PLATINUM : floor >= 9 ? GOLD : floor >= 4 ? SILVER : BRONZE;
+            return floor >= 16 ? LEGENDARY : floor >= 13 ? PLATINUM : floor >= 9 ? GOLD : floor >= 4 ? SILVER : BRONZE;
         }
     }
 
     /** A loot box is a vanilla item with a custom name, model and tag, so unmodded clients can see and use it. */
     public static ItemStack box(Tier tier) {
+        return box(tier, "Loot");
+    }
+
+    /** A box of a kind (Loot, Fan, Boss, Sponsor...) and a tier. The kind is only in the name; the tier decides the contents. */
+    public static ItemStack box(Tier tier, String kind) {
         ItemStack stack = new ItemStack(Items.PAPER);
         stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace(tier.model));
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(tier.label + " Loot Box")
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(tier.label + " " + kind + " Box")
                 .withStyle(s -> s.withItalic(false).withBold(true)).withColor(tier.color));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Right-click to open.").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))));
@@ -96,11 +103,14 @@ public final class Loot {
     }
 
     public static void open(ServerPlayer player, ItemStack held, Tier tier) {
+        ItemStack opened = held.copyWithCount(1);
         held.shrink(1);
+        held = opened;
         RandomSource rng = player.getRandom();
         List<ItemStack> prizes = roll(player, tier, rng);
+        Component boxName = held.getHoverName().copy();
         player.sendSystemMessage(Component.literal("You open the ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(tier.label + " Loot Box").withColor(tier.color))
+                .append(boxName)
                 .append(Component.literal(":").withStyle(ChatFormatting.GRAY)));
         for (ItemStack prize : prizes) {
             ItemInfo.annotate(prize);
@@ -121,8 +131,12 @@ public final class Loot {
     }
 
     static ItemStack ench(ServerPlayer player, Item item, ResourceKey<Enchantment> key, int level) {
+        return ench(player.level(), item, key, level);
+    }
+
+    static ItemStack ench(net.minecraft.world.level.Level world, Item item, ResourceKey<Enchantment> key, int level) {
         ItemStack stack = new ItemStack(item);
-        Holder<Enchantment> holder = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        Holder<Enchantment> holder = world.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
         stack.enchant(holder, level);
         return stack;
     }
@@ -185,8 +199,45 @@ public final class Loot {
                 out.add(pick(rng, List.of(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1), new ItemStack(Items.GOLDEN_APPLE, 6))));
                 out.add(coins(40 + rng.nextInt(24)));
             }
+            case LEGENDARY -> {
+                out.add(pick(rng, List.of(
+                        ench(p, Items.NETHERITE_SWORD, Enchantments.SHARPNESS, 5), ench(p, Items.NETHERITE_SPEAR, Enchantments.SHARPNESS, 5),
+                        ench(p, Items.NETHERITE_CHESTPLATE, Enchantments.PROTECTION, 4), ench(p, Items.NETHERITE_LEGGINGS, Enchantments.PROTECTION, 4),
+                        ench(p, Items.MACE, Enchantments.DENSITY, 4), ench(p, Items.CROSSBOW, Enchantments.MULTISHOT, 1))));
+                out.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                out.add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+                out.add(Bombs.item(Bombs.Bomb.FUSE_STICK, 3));
+                out.add(coins(64));
+                out.add(coins(16 + rng.nextInt(32)));
+            }
+            case CELESTIAL -> {
+                out.addAll(roll(p, Tier.LEGENDARY, rng));
+                out.add(ench(p, Items.NETHERITE_HELMET, Enchantments.PROTECTION, 4));
+                out.add(ench(p, Items.NETHERITE_BOOTS, Enchantments.PROTECTION, 4));
+                out.add(new ItemStack(Items.TOTEM_OF_UNDYING, 1));
+                out.add(coins(64));
+            }
         }
+        // Extras: bomb parts and bombs in the small boxes, spell tomes in the bigger ones.
+        int t = tier.ordinal();
+        if (t <= 2 && rng.nextInt(3) == 0) out.add(Bombs.randomPart(rng));
+        if (rng.nextInt(100) < 15 + 10 * t) {
+            Bombs.Bomb[] bombs = Bombs.Bomb.values();
+            out.add(Bombs.item(bombs[rng.nextInt(Math.min(bombs.length, 2 + t))], t >= 2 ? 3 : 2));
+        }
+        int tomeChance = new int[]{0, 15, 35, 60, 100, 100}[t];
+        if (rng.nextInt(100) < tomeChance) out.add(randomTome(p, rng));
+        if (tier == Tier.CELESTIAL) out.add(randomTome(p, rng));
         return out;
+    }
+
+    /** A tome for a spell the player doesn't know yet, if there is one. */
+    static ItemStack randomTome(ServerPlayer p, RandomSource rng) {
+        Store.PlayerData d = Store.get(p.getUUID());
+        List<Persona.Spell> options = new ArrayList<>();
+        for (Persona.Spell s : Persona.Spell.values()) if (s.fromTome && !d.learnedSpells.contains(s.name())) options.add(s);
+        if (options.isEmpty()) for (Persona.Spell s : Persona.Spell.values()) if (s.fromTome) options.add(s);
+        return Persona.tome(options.get(rng.nextInt(options.size())));
     }
 
     /** Basic gear for every crawler: enough to survive the first rooms, not enough to get cocky. */
@@ -211,23 +262,98 @@ public final class Loot {
         return new MerchantOffer(new ItemCost(Items.EMERALD, price), ItemInfo.annotate(result), 9999, 0, 0f);
     }
 
-    /** Stock for the trader in safe rooms. Emeralds are the dungeon's coins. */
-    public static MerchantOffers shopOffers(int floor) {
+    /** What the Pawnbroker pays for gear: about a third of the Quartermaster's price. */
+    public static MerchantOffers pawnOffers() {
         MerchantOffers offers = new MerchantOffers();
+        Object[][] table = {
+                {Items.STONE_SWORD, 1}, {Items.COPPER_SWORD, 1}, {Items.IRON_SWORD, 3}, {Items.DIAMOND_SWORD, 8}, {Items.NETHERITE_SWORD, 25},
+                {Items.STONE_AXE, 1}, {Items.IRON_AXE, 3}, {Items.DIAMOND_AXE, 7}, {Items.NETHERITE_AXE, 22},
+                {Items.COPPER_SPEAR, 1}, {Items.IRON_SPEAR, 3}, {Items.DIAMOND_SPEAR, 8}, {Items.NETHERITE_SPEAR, 25},
+                {Items.BOW, 3}, {Items.CROSSBOW, 4}, {Items.TRIDENT, 10}, {Items.MACE, 16}, {Items.SHIELD, 2},
+                {Items.LEATHER_HELMET, 1}, {Items.LEATHER_CHESTPLATE, 1}, {Items.LEATHER_LEGGINGS, 1}, {Items.LEATHER_BOOTS, 1},
+                {Items.CHAINMAIL_HELMET, 2}, {Items.CHAINMAIL_CHESTPLATE, 3},
+                {Items.IRON_HELMET, 2}, {Items.IRON_CHESTPLATE, 4}, {Items.IRON_LEGGINGS, 3}, {Items.IRON_BOOTS, 2},
+                {Items.DIAMOND_HELMET, 7}, {Items.DIAMOND_CHESTPLATE, 11}, {Items.DIAMOND_LEGGINGS, 9}, {Items.DIAMOND_BOOTS, 7},
+                {Items.NETHERITE_HELMET, 20}, {Items.NETHERITE_CHESTPLATE, 30}, {Items.NETHERITE_LEGGINGS, 26}, {Items.NETHERITE_BOOTS, 20},
+                {Items.GOLDEN_APPLE, 4}, {Items.ENCHANTED_GOLDEN_APPLE, 25}, {Items.TOTEM_OF_UNDYING, 20},
+        };
+        for (Object[] row : table) {
+            Item item = (Item) row[0];
+            offers.add(new MerchantOffer(new ItemCost(item), coins((Integer) row[1]), 9999, 0, 0f));
+        }
+        return offers;
+    }
+
+    /** A trade for more than 64 emeralds uses both cost slots. */
+    private static MerchantOffer offer2(int price, ItemStack result) {
+        if (price <= 64) return offer(price, result);
+        return new MerchantOffer(new ItemCost(Items.EMERALD, 64), java.util.Optional.of(new ItemCost(Items.EMERALD, price - 64)),
+                ItemInfo.annotate(result), 9999, 0, 0f);
+    }
+
+    /**
+     * Stock for the Quartermaster in start and safe rooms. Emeralds are the dungeon's coins. Better gear
+     * appears on deeper floors, so the shop grows with the party.
+     */
+    public static MerchantOffers shopOffers(int floor, net.minecraft.world.level.Level world) {
+        MerchantOffers offers = new MerchantOffers();
+        // Supplies
         offers.add(offer(2, new ItemStack(Items.BREAD, 4)));
         offers.add(offer(4, new ItemStack(Items.COOKED_BEEF, 4)));
         offers.add(offer(4, new ItemStack(Items.ARROW, 16)));
         offers.add(offer(6, potion(Potions.HEALING, false)));
+        offers.add(offer(12, new ItemStack(Items.GOLDEN_APPLE)));
+        offers.addAll(Bombs.shopOffers(floor));
+        // Weapons, cheapest first
+        offers.add(offer(4, new ItemStack(Items.COPPER_SWORD)));
+        offers.add(offer(5, new ItemStack(Items.COPPER_SPEAR)));
+        offers.add(offer(8, new ItemStack(Items.IRON_SWORD)));
         offers.add(offer(8, new ItemStack(Items.SHIELD)));
         offers.add(offer(10, new ItemStack(Items.BOW)));
-        offers.add(offer(12, new ItemStack(Items.GOLDEN_APPLE)));
+        offers.add(offer(12, new ItemStack(Items.CROSSBOW)));
+        if (floor >= 3) {
+            offers.add(offer(10, new ItemStack(Items.IRON_AXE)));
+            offers.add(offer(10, new ItemStack(Items.IRON_SPEAR)));
+            offers.add(offer(6, new ItemStack(Items.SPECTRAL_ARROW, 16)));
+            offers.add(offer(7, new ItemStack(Items.IRON_HELMET)));
+            offers.add(offer(12, new ItemStack(Items.IRON_CHESTPLATE)));
+            offers.add(offer(10, new ItemStack(Items.IRON_LEGGINGS)));
+            offers.add(offer(6, new ItemStack(Items.IRON_BOOTS)));
+            offers.add(offer(10, potion(Potions.HEALING, true)));
+        }
+        if (floor >= 4) {
+            offers.add(offer(30, new ItemStack(Items.TRIDENT)));
+            offers.add(offer(64, new ItemStack(Items.TOTEM_OF_UNDYING)));
+        }
+        if (floor >= 5) {
+            offers.add(offer(24, new ItemStack(Items.DIAMOND_SWORD)));
+            offers.add(offer(22, new ItemStack(Items.DIAMOND_AXE)));
+            offers.add(offer(24, new ItemStack(Items.DIAMOND_SPEAR)));
+            offers.add(offer(18, ench(world, Items.BOW, Enchantments.POWER, 2)));
+            offers.add(offer(20, ench(world, Items.CROSSBOW, Enchantments.MULTISHOT, 1)));
+            offers.add(offer(20, new ItemStack(Items.DIAMOND_HELMET)));
+            offers.add(offer(32, new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            offers.add(offer(28, new ItemStack(Items.DIAMOND_LEGGINGS)));
+            offers.add(offer(20, new ItemStack(Items.DIAMOND_BOOTS)));
+            offers.add(offer(12, potion(Potions.STRENGTH, false)));
+        }
+        if (floor >= 9) {
+            offers.add(offer(40, ench(world, Items.DIAMOND_SWORD, Enchantments.SHARPNESS, 3)));
+            offers.add(offer(48, new ItemStack(Items.MACE)));
+            offers.add(offer2(80, new ItemStack(Items.NETHERITE_SWORD)));
+            offers.add(offer(48, ench(world, Items.DIAMOND_CHESTPLATE, Enchantments.PROTECTION, 2)));
+        }
+        if (floor >= 12) offers.add(offer2(100, new ItemStack(Items.NETHERITE_CHESTPLATE)));
+        // For your personal space in safe rooms
+        offers.add(offer(15, Locker.deed(1)));
+        offers.add(offer(40, Locker.deed(2)));
+        offers.add(offer(90, Locker.deed(3)));
+        offers.add(offer(20, Locker.bedroll()));
+        // Loot boxes
         offers.add(offer(15, box(Tier.BRONZE)));
         offers.add(offer(40, box(Tier.SILVER)));
-        if (floor >= 4) offers.add(offer(64, new ItemStack(Items.TOTEM_OF_UNDYING)));
-        if (floor >= 5) offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 64),
-                java.util.Optional.of(new ItemCost(Items.EMERALD, 36)), box(Tier.GOLD), 9999, 0, 0f));
-        if (floor >= 12) offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 64),
-                java.util.Optional.of(new ItemCost(Items.EMERALD, 64)), box(Tier.PLATINUM), 9999, 0, 0f));
+        if (floor >= 5) offers.add(offer2(100, box(Tier.GOLD)));
+        if (floor >= 12) offers.add(offer2(128, box(Tier.PLATINUM)));
         return offers;
     }
 }

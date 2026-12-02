@@ -127,6 +127,16 @@ final class SelfTest {
             check(f != null && f.number == n, "on floor " + n + " layout " + (f == null ? "?" : f.describe()));
             check(f.roomAt(p().blockPosition()) == f.start, "standing in start room");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
+            if (n == 1) newFeatures(f);
+            if (n == 4) {
+                // Stat points are spent in a start or safe room once race and class are picked.
+                Store.PlayerData d = Store.get(id);
+                int before = d.str;
+                double dmg = p().getAttributeValue(Attributes.ATTACK_DAMAGE);
+                cmd("crawl stat strength 2");
+                check(d.unspentPoints() == 0 || d.str == before + 2, "spent stat points: str " + d.str + ", unspent " + d.unspentPoints());
+                if (d.str == before + 2) check(p().getAttributeValue(Attributes.ATTACK_DAMAGE) > dmg, "strength adds damage");
+            }
             if (n == 3) {
                 // Race picks: one first pick, two changes, then a refusal.
                 cmd("crawl race ogrekin");
@@ -148,9 +158,10 @@ final class SelfTest {
                     if (Persona.spellOf(p().getInventory().getItem(i)) == Persona.Spell.IRON_SKIN) hasSpell = true;
                 }
                 check(hasSpell, "bulwark has the Iron Skin spell item");
-                check(Persona.cast(p(), Persona.Spell.IRON_SKIN, 4), "spell cast");
+                member().mana = 100;
+                check(Persona.cast(p(), member(), Persona.Spell.IRON_SKIN), "spell cast");
                 check(p().hasEffect(MobEffects.RESISTANCE), "iron skin gives resistance");
-                check(!Persona.cast(p(), Persona.Spell.IRON_SKIN, 4), "spell on cooldown");
+                check(!Persona.cast(p(), member(), Persona.Spell.IRON_SKIN), "spell on cooldown");
                 check(p().getMaxHealth() >= 20 + 4 + 8, "race and class health bonuses: " + p().getMaxHealth());
             }
             if (n == 2) {
@@ -188,6 +199,14 @@ final class SelfTest {
                 }
                 check(r.activated, "room " + r.type + " activated, mobs=" + r.mobs.size() + " traders=" + f.traders.size());
                 if (r.isCombat()) check(!r.mobs.isEmpty(), "combat room has mobs");
+                if (n == 1 && !r.mobs.isEmpty()) {
+                    Mob first = f.loaded(r.mobs.iterator().next());
+                    if (first != null) {
+                        first.hurtServer(f.level, f.level.damageSources().playerAttack(p()), 1f);
+                        check(first.getCustomName() != null && first.getCustomName().getString().contains("■"), "monster shows a health bar: "
+                                + (first.getCustomName() == null ? "none" : first.getCustomName().getString()));
+                    }
+                }
                 for (UUID mobId : new ArrayList<>(r.mobs)) {
                     Mob m = f.loaded(mobId);
                     check(m != null, "mob is loaded");
@@ -200,6 +219,14 @@ final class SelfTest {
         }
         step(2, () -> {
             check(f.stairsOpen, "stairs open");
+            if (n == 2) {
+                boolean hasMap = false;
+                for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
+                    if (p().getInventory().getItem(i).is(net.minecraft.world.item.Items.COMPASS)) hasMap = true;
+                }
+                check(hasMap, "district boss gave a stairwell map");
+                check(Store.get(id).followers > 0, "followers gained: " + Store.get(id).followers);
+            }
             check(f.clearedRooms() == f.combatRooms(), "all rooms cleared " + f.clearedRooms() + "/" + f.combatRooms());
             if (n == 3) {
                 int opened = 0;
@@ -256,6 +283,64 @@ final class SelfTest {
                 check(run() != null && run().members.get(id).floor == n + 1, "descended to floor " + (n + 1));
                 planFloor(n + 1);
             }
+        });
+    }
+
+    /** Bombs, recipes, lockers, tomes, side panel and the Pawnbroker, checked on floor 1. */
+    private static void newFeatures(Floor f) {
+        for (var key : Bombs.recipeKeys()) check(server.getRecipeManager().byKey(key).isPresent(), "recipe loaded: " + key.identifier());
+        net.minecraft.core.BlockPos c = f.start.center();
+        check(f.level.getBlockState(c.offset(0, 0, -4)).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE), "crafting table in the start room");
+        check(f.level.getBlockState(c.offset(0, 0, 4)).is(net.minecraft.world.level.block.Blocks.BARREL), "locker barrel in the start room");
+
+        // Side panel.
+        java.util.List<net.minecraft.network.chat.Component> lines = Hud.lines(p(), run(), member(), f);
+        boolean mana = false;
+        for (var l : lines) if (l.getString().startsWith("Mana")) mana = true;
+        check(mana && lines.size() <= 15, "side panel shows mana (" + lines.size() + " lines)");
+
+        // Bombs: a blast hurts a monster and trains the skill.
+        int xpBefore = Store.get(id).explosivesXp;
+        Mob dummy = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        dummy.snapTo(c.getX() - 4.5, c.getY(), c.getZ() - 1.5, 0, 0);
+        dummy.addTag(Floor.MOB_TAG);
+        dummy.setNoAi(true);
+        f.level.addFreshEntity(dummy);
+        float hp = dummy.getHealth();
+        ItemStack bomb = Bombs.item(Bombs.Bomb.LOBBER, 2);
+        p().getInventory().setItem(0, bomb);
+        p().getInventory().setSelectedSlot(0);
+        p().teleportTo(c.getX() - 4.5, c.getY(), c.getZ() - 4.5);
+        p().setXRot(30f);
+        p().setYRot(0f);
+        Bombs.throwBomb(p(), p().getInventory().getItem(0), Bombs.Bomb.LOBBER, 1);
+        check(p().getInventory().getItem(0).getCount() == 1, "throwing uses up a bomb");
+        step(30, () -> {
+            check(dummy.isRemoved() || dummy.getHealth() < hp, "lobber bomb hurt the monster: " + dummy.getHealth() + "/" + hp);
+            check(Store.get(id).explosivesXp > xpBefore, "explosives skill trained");
+            dummy.discard();
+            p().getInventory().setItem(0, ItemStack.EMPTY);
+            p().teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+
+            // Locker and bedroll.
+            Store.PlayerData d = Store.get(id);
+            ItemStack deed = Locker.deed(1);
+            check(Locker.use(p(), deed) && d.lockerSize == 9, "locker deed gives 9 slots");
+            Locker.containerFor(id).setItem(0, new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+            Store.save();
+            Locker.forget(id);
+            check(Locker.containerFor(id).getItem(0).is(net.minecraft.world.item.Items.DIAMOND_SWORD), "locker keeps items through a save");
+            check(Locker.use(p(), Locker.bedroll()) && d.bedroll, "bedroll unpacked");
+
+            // Spell tomes: learnable only if the mana fits.
+            Persona.learn(p(), Persona.tome(Persona.Spell.MENDING), Persona.Spell.MENDING, true);
+            check(d.learnedSpells.contains("MENDING"), "learned Mending from a tome");
+            Persona.learn(p(), Persona.tome(Persona.Spell.CLOCKWORK_HOUNDS), Persona.Spell.CLOCKWORK_HOUNDS, true);
+            check(!d.learnedSpells.contains("CLOCKWORK_HOUNDS"), "Clockwork Hounds refused: not enough max mana");
+            member().mana = 15;
+            check(Persona.cast(p(), member(), Persona.Spell.MENDING) && member().mana < 15, "casting costs mana");
+            check(Loot.pawnOffers().size() > 20, "Pawnbroker buys gear");
+            check(f.traders.size() == 2, "Quartermaster and Pawnbroker in the start room");
         });
     }
 

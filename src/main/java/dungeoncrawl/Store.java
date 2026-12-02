@@ -32,6 +32,42 @@ public final class Store {
         public int wins = 0;
         public Set<String> achievements = new HashSet<>();
 
+        /** Stat points spent on each stat, on top of the base of 5. Points come from levels: 3 per level. */
+        public int str, con, dex, intel, cha;
+        /** Audience size. Milestones pay out fan boxes; big audiences attract sponsors. */
+        public int followers;
+        public int fanMilestones;
+        public List<String> sponsors = new ArrayList<>();
+        /** Spells learned from tomes, kept between runs, and how often each spell has been cast. */
+        public Set<String> learnedSpells = new HashSet<>();
+        public Map<String, Integer> spellCasts = new HashMap<>();
+        /** Personal locker in safe rooms: slots owned (0 = none) and contents as saved item text. */
+        public int lockerSize;
+        public List<String> locker = new ArrayList<>();
+        public boolean bedroll;
+        /** Show the side panel in the dungeon. */
+        public boolean hud = true;
+
+        /** Explosives Handling skill experience. */
+        public int explosivesXp;
+
+        /** Vanilla experience, set aside while the XP bar shows mana. */
+        public int returnXpLevel;
+        public float returnXpProgress;
+        public int returnXpTotal;
+
+        public int spentPoints() {
+            return str + con + dex + intel + cha;
+        }
+
+        public int unspentPoints() {
+            return Math.max(0, 3 * (level - 1) - spentPoints());
+        }
+
+        public int explosivesLevel() {
+            return Math.min(15, 1 + (int) Math.sqrt(explosivesXp / 6.0));
+        }
+
         /** True while the player has been moved into the dungeon and not yet sent home. */
         public boolean inDungeon = false;
         public String returnDim = null;
@@ -74,6 +110,8 @@ public final class Store {
 
     /** Supplies the runs to write on every save: paused ones plus a snapshot of each active one. */
     public static Supplier<List<SavedRun>> runs = List::of;
+    /** Lets other parts write their live state into player data just before a save. */
+    public static Runnable beforeSave = () -> {};
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Root root = new Root();
@@ -101,6 +139,7 @@ public final class Store {
     public static void save() {
         if (file == null) return;
         try {
+            beforeSave.run();
             root.savedRuns = new ArrayList<>(runs.get());
             Files.createDirectories(file.getParent());
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -119,6 +158,10 @@ public final class Store {
     public static PlayerData get(UUID id) {
         PlayerData data = root.players.computeIfAbsent(id.toString(), k -> new PlayerData());
         if (data.achievements == null) data.achievements = new HashSet<>();
+        if (data.sponsors == null) data.sponsors = new ArrayList<>();
+        if (data.learnedSpells == null) data.learnedSpells = new HashSet<>();
+        if (data.spellCasts == null) data.spellCasts = new HashMap<>();
+        if (data.locker == null) data.locker = new ArrayList<>();
         return data;
     }
 
