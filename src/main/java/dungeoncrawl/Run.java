@@ -242,6 +242,7 @@ public final class Run {
         for (ServerPlayer p : players) enroll(p);
         Floor first = floor(1);
         for (ServerPlayer p : players) place(p, first);
+        for (ServerPlayer p : players) Companions.respawnFor(p);
         Announcer.say(players, String.format(Announcer.pick(Announcer.RUN_START), FINAL_FLOOR));
         Announcer.say(players, Announcer.pick(Announcer.FLOOR_START));
         for (ServerPlayer p : players) {
@@ -253,6 +254,7 @@ public final class Run {
     public void join(ServerPlayer player) {
         enroll(player);
         place(player, deepestFloor());
+        Companions.respawnFor(player);
         Announcer.say(onlinePlayers(), player.getScoreboardName() + " has joined the crawl. Fresh meat is always welcome.");
     }
 
@@ -276,6 +278,7 @@ public final class Run {
         member.mana = Stats.maxMana(data);
         Loot.giveStarterKit(player);
         Persona.giveSpells(player, null);
+        Journal.ensure(player);
         player.awardRecipesByKey(Bombs.recipeKeys());
         Achievement.grant(player, Achievement.FIRST_STEPS);
     }
@@ -327,6 +330,7 @@ public final class Run {
             } else {
                 if (player.isSpectator()) player.setGameMode(GameType.ADVENTURE);
                 dress(player, m);
+                Companions.respawnFor(player);
             }
         });
     }
@@ -477,6 +481,8 @@ public final class Run {
         if (from.ticksLeft < 60 * 20) Achievement.grant(player, Achievement.CLOSE_CALL);
         if (members.size() >= 2 && aliveCount() == 1) Achievement.grant(player, Achievement.LAST_STANDING);
 
+        Workshop.onFloorCleared(player);
+        Journal.recordFloorCleared(player, from.number, (age - from.startAge) / 20, from.killsBy.getOrDefault(player.getScoreboardName(), 0));
         if (from.number >= FINAL_FLOOR) {
             victory();
             return;
@@ -609,6 +615,7 @@ public final class Run {
         while (data.xp >= data.xpForNextLevel()) {
             data.xp -= data.xpForNextLevel();
             data.level++;
+            Journal.recordLevelUp(player, member == null ? 0 : member.floor);
             Announcer.say(onlinePlayers(), String.format(Announcer.pick(Announcer.LEVEL_UP), player.getScoreboardName(), data.level));
             Announcer.sound(player, SoundEvents.PLAYER_LEVELUP, 1.0f);
             player.heal(6f);
@@ -731,6 +738,7 @@ public final class Run {
                 player.teleportTo(h.getX() + 0.5, h.getY(), h.getZ() - 2.5);
                 Announcer.info(player, "You wake up on your bedroll in the safe room.");
             }
+            if (!m.ghost) Companions.respawnFor(player);
         });
     }
 
@@ -810,6 +818,7 @@ public final class Run {
         Stats.remove(player);
         Persona.remove(player);
         removeFloorItems(player);
+        Companions.despawnFor(player.getUUID(), player.level().getServer());
         Stats.restoreExperience(player);
         Hud.hide(player);
         GameType mode = GameType.byName(data.returnGameMode == null ? "" : data.returnGameMode, GameType.SURVIVAL);

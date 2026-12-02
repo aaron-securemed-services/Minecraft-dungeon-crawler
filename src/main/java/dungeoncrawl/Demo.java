@@ -84,101 +84,108 @@ final class Demo {
             cmd("crawl solo");
         });
         step(100, () -> {
+            // The diner safe room: checkered floor and the four table blocks.
             BlockPos c = floor().start.center();
-            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 2.5), 0f, 10f);
+            look(new Vec3(c.getX() + 0.5, c.getY() + 1.5, c.getZ() + 6.5), 180f, 28f);
             p().getInventory().setSelectedSlot(firstSlot(Items.STONE_SWORD));
+            Store.PlayerData d = Store.get(id);
+            for (Workshop.Table t : Workshop.Table.values()) d.tables.put(t.id(), 3);
+            Alchemy.useKit(p(), Alchemy.kit());
+            Loot.give(p(), new ItemStack(Items.GUNPOWDER, 8));
+            Loot.give(p(), new ItemStack(Items.IRON_NUGGET, 12));
+            Loot.give(p(), new ItemStack(Items.ROTTEN_FLESH, 8));
+            Loot.give(p(), new ItemStack(Items.BONE, 6));
+            Loot.give(p(), new ItemStack(Items.SPIDER_EYE, 3));
+            Loot.give(p(), new ItemStack(Items.STRING, 3));
+            Loot.give(p(), new ItemStack(Items.COAL, 3));
+            Loot.give(p(), Loot.coins(64));
         });
-        shot("01_side_panel_start_room");
-        step(5, () -> cmd("crawl version"));
-        shot("02_version_in_chat");
+        shot("01_diner_safe_room_tables");
+        step(5, () -> Workshop.showMenu(p(), Workshop.Table.SAPPER));
+        shot("02_sappers_table");
+        step(5, () -> {
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            sword.setDamageValue(120);
+            p().getInventory().setItem(p().getInventory().getSelectedSlot(), sword);
+            Workshop.showMenu(p(), Workshop.Table.ARMORER);
+        });
+        shot("03_armorers_table");
+        step(5, () -> Workshop.showMenu(p(), Workshop.Table.KITCHEN));
+        shot("04_kitchen");
         step(5, () -> {
             Entity qm = trader("Quartermaster");
             if (qm != null) qm.interact(p(), InteractionHand.MAIN_HAND, qm.position());
         });
-        shot("03_quartermaster_trades");
+        shot("05_quartermaster_trades");
         step(5, () -> {
             p().closeContainer();
-            Entity pb = trader("Pawnbroker");
-            if (pb != null) pb.interact(p(), InteractionHand.MAIN_HAND, pb.position());
-        });
-        shot("04_pawnbroker_trades");
-        step(5, () -> {
-            p().closeContainer();
-            Locker.use(p(), Locker.deed(1));
-            Locker.containerFor(id).setItem(0, new ItemStack(Items.IRON_SWORD));
-            Locker.openFor(p());
-        });
-        shot("05_locker");
-        step(5, () -> {
-            p().closeContainer();
-            Alchemy.useKit(p(), Alchemy.kit());
-            Loot.give(p(), new ItemStack(Items.ROTTEN_FLESH, 6));
-            Loot.give(p(), new ItemStack(Items.GLASS_BOTTLE, 3));
-            Loot.give(p(), new ItemStack(Items.BONE, 4));
-            Alchemy.showMenu(p());
-        });
-        shot("06_alchemy_menu");
-        step(5, () -> {
-            p().getInventory().setItem(8, Bombs.item(Bombs.Bomb.LOBBER, 4));
-            p().getInventory().setSelectedSlot(8);
-        });
-        shot("07_holding_a_bomb");
-        step(5, () -> {
-            // Walk into a monster room and hurt one monster so the health bars show.
-            Floor f = floor();
-            Floor.Room target = null;
-            for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) if (r.type == Floor.RoomType.MONSTER && target == null) target = r;
-            BlockPos c = target.center();
-            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 5.5), 0f, 8f);
+            BlockPos c = floor().start.center();
+            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 2.5), 0f, 0f);
+            Companions.add(p(), "fighter", "Sir Bonk");
+            Companions.add(p(), "cat", "Mittens");
+            Companions.setSkin(p(), "Sir Bonk", "texture:knight");
+            Companions.setSkin(p(), "Mittens", "persian");
         });
         step(60, () -> {
-            // One monster right under the crosshair (its name and bar show), the rest off to the sides.
-            int n = 0;
-            for (UUID m : floor().mobRooms.keySet()) {
-                Mob mob = floor().loaded(m);
-                if (mob == null) continue;
-                mob.setNoAi(true);
-                Vec3 at = p().position();
-                double dx = n == 0 ? 0 : (n % 2 == 0 ? 3.5 : -3.5);
-                mob.teleportTo(at.x + dx, at.y, at.z + 3.5 + n * 0.5);
-                mob.setYRot(180f);
-                mob.setYHeadRot(180f);
-                mob.hurtServer(floor().level, floor().level.damageSources().playerAttack(p()), 3f);
-                n++;
-            }
-            p().getInventory().setSelectedSlot(firstSlot(Items.STONE_SWORD));
+            Entity a = Companions.entityOf(id, "Sir Bonk", server);
+            Entity b = Companions.entityOf(id, "Mittens", server);
+            Vec3 at = p().position();
+            if (a != null) a.teleportTo(at.x + 1.4, at.y, at.z + 1.2);
+            if (b != null) b.teleportTo(at.x - 1.2, at.y, at.z + 1.4);
+            if (a != null) a.setYRot(180f);
+            if (b != null) b.setYRot(180f);
         });
-        shot("08_monster_health_bars");
-        step(5, () -> run().skipFloor(p()));
-        step(100, () -> run().skipFloor(p()));
-        step(100, () -> {
-            BlockPos c = floor().start.center();
-            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 2.5), 0f, 10f);
-            Persona.showMenu(p(), run().members.get(id));
-        });
-        shot("09_race_and_class_menu");
+        step(5, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
+        step(20, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
+        shot("06_companions");
+        step(5, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
         step(5, () -> {
-            cmd("crawl race ogrekin");
-            cmd("crawl class bulwark");
-        });
-        step(40, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
-        step(40, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
-        shot("10_ogrekin_bulwark_third_person");
-        step(40, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
-        step(5, () -> {
-            Store.get(id).level = Math.max(Store.get(id).level, 4);
-            cmd("crawl stats");
-        });
-        shot("11_stats_sheet");
-        step(5, () -> {
+            Journal.ensure(p());
             for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
-                if (Persona.spellOf(p().getInventory().getItem(i)) != null) p().getInventory().setSelectedSlot(Math.min(i, 8));
+                ItemStack s = p().getInventory().getItem(i);
+                if (!Journal.isJournal(s)) continue;
+                Journal.refresh(p(), s);
+                p().getInventory().setItem(i, ItemStack.EMPTY);
+                p().getInventory().setItem(p().getInventory().getSelectedSlot(), s);
+                break;
             }
-            ItemStack spell = Persona.spellItem(Persona.Spell.IRON_SKIN);
-            p().getInventory().setItem(7, spell);
-            p().getInventory().setSelectedSlot(7);
         });
-        shot("12_holding_a_spell");
+        step(20, () -> p().openItemGui(p().getMainHandItem(), InteractionHand.MAIN_HAND));
+        shot("07_journal");
+        step(5, () -> {
+            p().closeContainer();
+            cmd("crawl monsters");
+        });
+        shot("08_monster_list");
+        // A look at the themed floors.
+        String[] names = {"", "", "09_floor2_lower_tunnels", "10_floor3_red_sun_city", "11_floor4_rail_yards", "12_floor5_four_quarters",
+                "13_floor6_overgrown_city", "14_floor7_glass_maze", "15_floor8_haunted_replica", "16_floor9_war_funnel", "17_floor10_speedway",
+                "18_floor11_parade_grounds", "19_floor12_proving_halls"};
+        for (int n = 2; n <= 12; n++) {
+            final int floorNo = n;
+            step(5, () -> {
+                if (floorNo == 4) {
+                    cmd("crawl race ogrekin");
+                    cmd("crawl class bulwark");
+                }
+                run().skipFloor(p());
+            });
+            step(120, () -> {
+                Floor f = floor();
+                Floor.Room target = null;
+                for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) if (r.type == Floor.RoomType.MONSTER && target == null) target = r;
+                if (target == null) target = f.start;
+                BlockPos c = target.center();
+                look(new Vec3(c.getX() + 0.5, c.getY() + 1, c.getZ() - 6.5), 0f, 12f);
+            });
+            step(40, () -> {
+                for (UUID m : floor().mobRooms.keySet()) {
+                    Mob mob = floor().loaded(m);
+                    if (mob != null) mob.setNoAi(true);
+                }
+            });
+            shot(names[floorNo]);
+        }
         step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
     }
 

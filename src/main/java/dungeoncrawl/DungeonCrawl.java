@@ -123,6 +123,8 @@ public class DungeonCrawl implements ModInitializer {
             Store.load(server);
             Locker.init(server);
             Bombs.clear();
+            Companions.clear();
+            Monsters.load();
             loadPaused();
             if (server.getLevel(DUNGEON) == null) {
                 LOG.error("The dungeon dimension did not load. /crawl start will not work in this world.");
@@ -141,6 +143,7 @@ public class DungeonCrawl implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (Run r : new ArrayList<>(runs)) r.tick();
             Bombs.tick(server);
+            Companions.tick(server);
             Persona.tick(server);
             SelfTest.tick(server);
             Demo.tick();
@@ -182,11 +185,17 @@ public class DungeonCrawl implements ModInitializer {
         });
 
         ServerPlayerEvents.JOIN.register(DungeonCrawl::onJoin);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> Companions.onEntityLoad(entity));
         ServerPlayerEvents.JOIN.register(Demo::onJoin);
 
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
             ItemStack held = player.getItemInHand(hand);
+            if (Journal.isJournal(held)) {
+                // Rewrite the pages first, then let the game open the book as usual.
+                Journal.refresh(sp, held);
+                return InteractionResult.PASS;
+            }
             Persona.Spell spell = Persona.spellOf(held);
             if (spell != null) {
                 Run r = runOf(sp.getUUID());
@@ -236,10 +245,13 @@ public class DungeonCrawl implements ModInitializer {
             var state = level.getBlockState(hit.getBlockPos());
             boolean barrel = state.is(net.minecraft.world.level.block.Blocks.BARREL);
             boolean stand = state.is(net.minecraft.world.level.block.Blocks.BREWING_STAND);
-            if (!barrel && !stand) return InteractionResult.PASS;
+            Workshop.Table table = Workshop.Table.byBlock(state);
+            if (!barrel && !stand && table == null) return InteractionResult.PASS;
             if (runOf(sp.getUUID()) == null) return InteractionResult.FAIL;
             if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
-            if (barrel) {
+            if (table != null) {
+                Workshop.showMenu(sp, table);
+            } else if (barrel) {
                 Hud.hide(sp);
                 Locker.openFor(sp);
             } else if (Store.get(sp.getUUID()).alchemy) {
@@ -257,6 +269,9 @@ public class DungeonCrawl implements ModInitializer {
         });
 
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker && attacker.entityTags().contains(Floor.MOB_TAG) && !blocked) {
+                Monsters.onHit(attacker, entity);
+            }
             if (!entity.entityTags().contains(Floor.MOB_TAG)) return;
             for (Run r : runs) r.onMobDamaged(entity);
         });
@@ -301,6 +316,45 @@ public class DungeonCrawl implements ModInitializer {
                         .then(Commands.literal("spells").executes(DungeonCrawl::spell))
                         .then(Commands.literal("hud").executes(DungeonCrawl::hud))
                         .then(Commands.literal("version").executes(DungeonCrawl::version))
+                        .then(Commands.literal("journal").executes(DungeonCrawl::journal))
+                        .then(Commands.literal("monsters").executes(DungeonCrawl::monsters))
+                        .then(Commands.literal("companion")
+                                .executes(DungeonCrawl::companions)
+                                .then(Commands.literal("add")
+                                        .then(Commands.argument("type", StringArgumentType.word())
+                                                .suggests((c, b) -> {
+                                                    for (String t : Companions.TYPES) b.suggest(t);
+                                                    return b.buildFuture();
+                                                })
+                                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                        .executes(c -> companionResult(c, Companions.add(c.getSource().getPlayerOrException(),
+                                                                StringArgumentType.getString(c, "type"), StringArgumentType.getString(c, "name")))))))
+                                .then(Commands.literal("remove")
+                                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                .executes(c -> companionResult(c, Companions.remove(c.getSource().getPlayerOrException(),
+                                                        StringArgumentType.getString(c, "name"))))))
+                                .then(Commands.literal("skin")
+                                        .then(Commands.argument("name", StringArgumentType.string())
+                                                .then(Commands.argument("skin", StringArgumentType.greedyString())
+                                                        .executes(c -> companionResult(c, Companions.setSkin(c.getSource().getPlayerOrException(),
+                                                                StringArgumentType.getString(c, "name"), StringArgumentType.getString(c, "skin"))))))))
+                        .then(Commands.literal("workshop")
+                                .then(Commands.literal("make")
+                                        .then(Commands.argument("recipe", StringArgumentType.word())
+                                                .suggests((c, b) -> {
+                                                    for (Workshop.Recipe r : Workshop.RECIPES) b.suggest(r.id());
+                                                    return b.buildFuture();
+                                                })
+                                                .executes(DungeonCrawl::workshopMake)))
+                                .then(Commands.literal("armorer")
+                                        .then(Commands.literal("repair").executes(c -> workshopArmorer(c, false)))
+                                        .then(Commands.literal("reinforce").executes(c -> workshopArmorer(c, true))))
+                                .then(Commands.argument("table", StringArgumentType.word())
+                                        .suggests((c, b) -> {
+                                            for (Workshop.Table t : Workshop.Table.values()) b.suggest(t.id());
+                                            return b.buildFuture();
+                                        })
+                                        .executes(DungeonCrawl::workshopMenu)))
                         .then(Commands.literal("alchemy").executes(DungeonCrawl::alchemyMenu))
                         .then(Commands.literal("brew")
                                 .then(Commands.argument("potion", StringArgumentType.word())
@@ -354,9 +408,12 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl stats", "your stats, points to spend, achievements"},
                 {"/crawl hud", "turn the side panel on or off"},
                 {"/crawl alchemy", "brew potions (needs an Alchemy Table, in a safe room)"},
+                {"/crawl workshop <table>", "use your sapper, armorer or kitchen table (or click it in a safe room)"},
+                {"/crawl monsters", "every kind of monster the dungeon knows"},
                 {"/crawl version", "which version of the mod is running"},
+                {"/crawl journal", "get your Crawler's Journal: progress level by level"},
+                {"/crawl companion", "add, name, dress and remove your companions"},
                 {"/crawl status", "every crawl in progress"},
-                {"/crawl stats", "your level, kills and achievements"},
         };
         for (String[] l : lines) {
             src.sendSuccess(() -> Component.literal(l[0]).withStyle(ChatFormatting.YELLOW)
@@ -526,6 +583,53 @@ public class DungeonCrawl implements ModInitializer {
         return 1;
     }
 
+    private static int monsters(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        src.sendSuccess(() -> text("Custom monsters (" + Monsters.all().size() + "):", ChatFormatting.AQUA), false);
+        for (Monsters.Def d : Monsters.all()) {
+            src.sendSuccess(() -> Component.literal(" " + d.name).withColor(Monsters.color(d))
+                    .append(Component.literal(" floors " + d.minFloor + "-" + d.maxFloor + (d.abilities.isEmpty() ? "" : ", " + String.join(", ", d.abilities)))
+                            .withStyle(ChatFormatting.GRAY)), false);
+        }
+        return Monsters.all().size();
+    }
+
+    private static int companionResult(CommandContext<CommandSourceStack> ctx, String problem) {
+        if (problem != null) return fail(ctx, problem);
+        return companions(ctx);
+    }
+
+    private static int companions(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a player has companions.");
+        Store.PlayerData d = Store.get(player.getUUID());
+        CommandSourceStack src = ctx.getSource();
+        src.sendSuccess(() -> text("Companions (" + d.companions.size() + "/" + Companions.MAX + ")", ChatFormatting.AQUA, ChatFormatting.BOLD), false);
+        for (Store.CompanionDef c : d.companions) {
+            src.sendSuccess(() -> text(" " + c.name + " — " + c.type + (c.skin.isEmpty() ? "" : ", skin " + c.skin), ChatFormatting.WHITE), false);
+        }
+        src.sendSuccess(() -> text(" /crawl companion add <fighter|cat> <name>", ChatFormatting.GRAY), false);
+        src.sendSuccess(() -> text(" /crawl companion skin <name> <skin>   (see SKINS.md)", ChatFormatting.GRAY), false);
+        src.sendSuccess(() -> text(" /crawl companion remove <name>", ChatFormatting.GRAY), false);
+        return 1;
+    }
+
+    private static int journal(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a player has a journal.");
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (Journal.isJournal(inv.getItem(i))) {
+                Journal.refresh(player, inv.getItem(i));
+                ctx.getSource().sendSuccess(() -> text("Your Crawler's Journal is up to date. Hold it and right-click to read.", ChatFormatting.GRAY), false);
+                return 1;
+            }
+        }
+        Loot.give(player, Journal.create(player));
+        ctx.getSource().sendSuccess(() -> text("Here's your Crawler's Journal. Hold it and right-click to read.", ChatFormatting.GRAY), false);
+        return 1;
+    }
+
     public static String version() {
         return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
@@ -547,6 +651,45 @@ public class DungeonCrawl implements ModInitializer {
         Floor.Room room = f == null ? null : f.roomAt(player.blockPosition());
         if (room == null || !room.isHaven()) return "Brew at the brewing stand in a start or safe room.";
         return null;
+    }
+
+    /** Tables only work in a start or safe room. */
+    private static String havenProblem(ServerPlayer player) {
+        if (player == null) return "Only a player can use a table.";
+        Run r = runOf(player.getUUID());
+        Run.Member m = r == null ? null : r.members.get(player.getUUID());
+        Floor f = m == null ? null : r.floors.get(m.floor);
+        Floor.Room room = f == null ? null : f.roomAt(player.blockPosition());
+        if (room == null || !room.isHaven()) return "Use your tables in a start or safe room.";
+        return null;
+    }
+
+    private static int workshopMenu(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        String problem = havenProblem(player);
+        if (problem != null) return fail(ctx, problem);
+        Workshop.Table t = Workshop.Table.byId(StringArgumentType.getString(ctx, "table"));
+        if (t == null) return fail(ctx, "Tables: sapper, armorer, kitchen.");
+        Workshop.showMenu(player, t);
+        return 1;
+    }
+
+    private static int workshopMake(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        String problem = havenProblem(player);
+        if (problem != null) return fail(ctx, problem);
+        Workshop.Recipe r = Workshop.recipe(StringArgumentType.getString(ctx, "recipe"));
+        if (r == null) return fail(ctx, "Unknown recipe. Click a table in a safe room for the list.");
+        String why = Workshop.make(player, r);
+        return why == null ? 1 : fail(ctx, why);
+    }
+
+    private static int workshopArmorer(CommandContext<CommandSourceStack> ctx, boolean reinforce) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        String problem = havenProblem(player);
+        if (problem != null) return fail(ctx, problem);
+        String why = reinforce ? Workshop.reinforce(player) : Workshop.repair(player);
+        return why == null ? 1 : fail(ctx, why);
     }
 
     private static int alchemyMenu(CommandContext<CommandSourceStack> ctx) {

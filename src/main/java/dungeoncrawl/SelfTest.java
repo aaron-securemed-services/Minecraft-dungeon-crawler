@@ -400,7 +400,99 @@ final class SelfTest {
             check(member().mana >= 15, "mana draught refills mana");
             check(f.totalMonsters > 0 && f.totalMonsters - f.monstersKilled > 0, "monster count: " + (f.totalMonsters - f.monstersKilled) + " of " + f.totalMonsters);
             check(DungeonCrawl.version().startsWith("0."), "version: " + DungeonCrawl.version());
+            tablesAndFriends(f, c, d);
         });
+    }
+
+    /** 0.7.0: safe-room tables, floor themes, the bigger shop, journal, companions and data-driven monsters. */
+    private static void tablesAndFriends(Floor f, net.minecraft.core.BlockPos c, Store.PlayerData d) {
+        check(f.level.getBlockState(c.offset(3, 0, -4)).is(net.minecraft.world.level.block.Blocks.FLETCHING_TABLE), "sapper's table spot in the start room");
+        check(f.level.getBlockState(c.offset(-3, 0, 4)).is(net.minecraft.world.level.block.Blocks.SMITHING_TABLE), "armorer's table spot in the start room");
+        check(f.level.getBlockState(c.offset(3, 0, 4)).is(net.minecraft.world.level.block.Blocks.SMOKER), "kitchen spot in the start room");
+        // Buying a table installs it; buying it twice refunds.
+        p().getInventory().setItem(22, Workshop.item(Workshop.Table.SAPPER));
+        Locker.autoInstall(p());
+        check(Workshop.level(d, Workshop.Table.SAPPER) == 1 && p().getInventory().getItem(22).isEmpty(), "sapper's table installs itself");
+        int emeraldsBefore = Workshop.count(p(), net.minecraft.world.item.Items.EMERALD);
+        p().getInventory().setItem(22, Workshop.item(Workshop.Table.SAPPER));
+        Locker.autoInstall(p());
+        check(Workshop.count(p(), net.minecraft.world.item.Items.EMERALD) == emeraldsBefore + Workshop.Table.SAPPER.price, "second sapper's table refunded");
+        Workshop.install(p(), Workshop.Table.KITCHEN);
+        Workshop.install(p(), Workshop.Table.ARMORER);
+        // Sapper's table: a batch of bombs; locked recipes say so.
+        p().getInventory().setItem(23, new ItemStack(net.minecraft.world.item.Items.GUNPOWDER, 2));
+        p().getInventory().setItem(24, new ItemStack(net.minecraft.world.item.Items.IRON_NUGGET, 2));
+        check(Workshop.make(p(), Workshop.recipe("lobber")) == null, "sapper's table packs lobbers");
+        int lobbers = 0;
+        for (int i = 0; i < p().getInventory().getContainerSize(); i++) if (Bombs.typeOf(p().getInventory().getItem(i)) == Bombs.Bomb.LOBBER) lobbers += p().getInventory().getItem(i).getCount();
+        check(lobbers >= 2, "got a batch of lobbers: " + lobbers);
+        check(Workshop.make(p(), Workshop.recipe("fuse_stick")) != null, "fuse sticks locked at table level 1");
+        check(Workshop.bombMultiplier(d) > 1, "sapper's table boosts bombs");
+        // Kitchen: a meal with a buff.
+        p().getInventory().setItem(25, new ItemStack(net.minecraft.world.item.Items.BONE, 3));
+        check(Workshop.make(p(), Workshop.recipe("broth")) == null, "kitchen cooks bone broth");
+        ItemStack broth = ItemStack.EMPTY;
+        for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
+            ItemStack s = p().getInventory().getItem(i);
+            if (s.getHoverName().getString().equals("Bone Broth")) broth = s;
+        }
+        check(!broth.isEmpty() && broth.has(net.minecraft.core.component.DataComponents.CONSUMABLE) && broth.has(net.minecraft.core.component.DataComponents.FOOD), "bone broth is food with effects");
+        // Armorer's table: repair and reinforce the held sword.
+        ItemStack sword = new ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+        sword.setDamageValue(100);
+        p().getInventory().setItem(p().getInventory().getSelectedSlot(), sword);
+        p().getInventory().setItem(26, Loot.coins(20));
+        p().getInventory().setItem(27, new ItemStack(net.minecraft.world.item.Items.IRON_NUGGET, 10));
+        check(Workshop.repair(p()) == null && p().getMainHandItem().getDamageValue() == 0, "armorer repairs the sword");
+        check(Workshop.reinforce(p()) == null, "armorer reinforces the sword");
+        var sharp = f.level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        check(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(sharp, p().getMainHandItem()) == 1, "sword has Sharpness 1");
+        check(Workshop.reinforce(p()) != null, "level 1 table can't go past Sharpness 1");
+        Workshop.onFloorCleared(p());
+        check(Workshop.level(d, Workshop.Table.ARMORER) == 2, "tables level up when a floor is cleared");
+        // Floor themes: one per floor, and the tutorial floors have the diner safe rooms.
+        java.util.Set<Theme> seen = new java.util.HashSet<>();
+        for (int n = 1; n <= Run.FINAL_FLOOR; n++) seen.add(Theme.forFloor(n));
+        check(seen.size() == Run.FINAL_FLOOR, "every floor has its own theme: " + seen.size());
+        check(f.theme.dinerSafeRooms() && (f.level.getBlockState(c.offset(-1, -1, -1)).is(net.minecraft.world.level.block.Blocks.CONCRETE.red())
+                        || f.level.getBlockState(c.offset(-1, -1, -1)).is(net.minecraft.world.level.block.Blocks.CONCRETE.white())), "diner floor in the floor 1 start room");
+        // Shop: armour sets.
+        var offers = Loot.shopOffers(9, f.level);
+        boolean chain = false, nether = false;
+        for (var o : offers) {
+            if (o.getResult().is(net.minecraft.world.item.Items.CHAINMAIL_CHESTPLATE)) chain = true;
+            if (o.getResult().is(net.minecraft.world.item.Items.NETHERITE_HELMET)) nether = true;
+        }
+        check(chain && nether, "Quartermaster sells armour sets on floor 9");
+        boolean table = false;
+        for (var o : Loot.shopOffers(1, f.level)) if (Workshop.tableOf(o.getResult()) != null) table = true;
+        check(table, "Quartermaster sells safe-room tables");
+        // Journal.
+        Journal.ensure(p());
+        boolean journal = false;
+        for (int i = 0; i < p().getInventory().getContainerSize(); i++) if (Journal.isJournal(p().getInventory().getItem(i))) journal = true;
+        check(journal, "crawler's journal in inventory");
+        // Companions.
+        check(Companions.add(p(), "fighter", "Testy") == null, "added a fighter companion");
+        check(Companions.add(p(), "cat", "Whiskers") == null, "added a cat companion");
+        check(Companions.add(p(), "cat", "Third") != null, "only two companions");
+        check(Companions.count(id) == 2, "both companions spawned: " + Companions.count(id));
+        check(Companions.setSkin(p(), "Testy", "player:Steve") == null, "companion skin set");
+        // Monsters from monsters.json.
+        check(Monsters.all().size() >= 10, "monsters loaded: " + Monsters.all().size());
+        Monsters.Def def = Monsters.pick(1, f.theme.name(), f.level.getRandom());
+        check(def != null, "a custom monster can spawn on floor 1");
+        if (def != null) {
+            net.minecraft.world.entity.Mob mob = Monsters.create(def, (net.minecraft.server.level.ServerLevel) f.level);
+            check(mob != null, "created " + def.name);
+            if (mob != null) {
+                Monsters.apply(mob, def);
+                check(Monsters.defOf(mob) == def, "custom monster remembers its type");
+                mob.discard();
+            }
+        }
+        for (Store.CompanionDef cd : new java.util.ArrayList<>(d.companions)) Companions.remove(p(), cd.name);
+        check(Companions.count(id) == 0, "companions removed");
     }
 
     private static void wipeTest() {

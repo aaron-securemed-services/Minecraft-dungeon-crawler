@@ -54,7 +54,7 @@ public final class ItemInfo {
         } else if (id.equals("shield")) {
             lines.add("Shield: keep it in your off-hand (press F) and hold right-click to block attacks from the front.");
         } else if (id.endsWith("_helmet") || id.endsWith("_chestplate") || id.endsWith("_leggings") || id.endsWith("_boots")) {
-            String tier = id.startsWith("leather") ? "light" : id.startsWith("chainmail") ? "light-medium"
+            String tier = id.startsWith("leather") ? "light" : id.startsWith("copper") ? "light" : id.startsWith("turtle") ? "medium, lets you breathe underwater a little longer" : id.startsWith("chainmail") ? "light-medium"
                     : id.startsWith("iron") ? "medium" : id.startsWith("diamond") ? "heavy" : id.startsWith("netherite") ? "the best" : "basic";
             lines.add("Armour (" + tier + " protection): you take less damage while you wear it. Shift-click it in your inventory (E) to put it on.");
         } else if (id.equals("arrow") || id.equals("spectral_arrow")) {
@@ -80,6 +80,8 @@ public final class ItemInfo {
             else if (ench.is(Enchantments.PROTECTION)) lines.add("Protection " + level + ": less damage from almost everything.");
             else if (ench.is(Enchantments.UNBREAKING)) lines.add("Unbreaking " + level + ": wears out more slowly.");
             else if (ench.is(Enchantments.MULTISHOT)) lines.add("Multishot: fires three arrows at once for the price of one.");
+            else if (ench.is(Enchantments.QUICK_CHARGE)) lines.add("Quick Charge " + level + ": reloads faster.");
+            else if (ench.is(Enchantments.LOYALTY)) lines.add("Loyalty " + level + ": flies back to you after you throw it.");
         }
         return lines;
     }

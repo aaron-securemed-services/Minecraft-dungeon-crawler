@@ -158,6 +158,7 @@ public final class Bombs {
         UUID stuckTo;
         int stage; // 0 flying, 1 waiting (fuse or stuck), 2 lingering cloud
         int lingering;
+        double power = 1;
 
         Live(Bomb bomb, UUID thrower, int floor, int skill, Entity projectile) {
             this.bomb = bomb;
@@ -179,7 +180,9 @@ public final class Bombs {
         ball.shootFromRotation(player, player.getXRot(), player.getYRot(), 0f, bomb == Bomb.FUSE_STICK ? 1.0f : 1.3f, 1f);
         level.addFreshEntity(ball);
         if (!player.isCreative()) held.shrink(1);
-        live.add(new Live(bomb, player.getUUID(), floor, d.explosivesLevel(), ball));
+        Live l = new Live(bomb, player.getUUID(), floor, d.explosivesLevel(), ball);
+        l.power = Workshop.bombMultiplier(d);
+        live.add(l);
         level.playSound(null, player.blockPosition(), SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.6f, 0.6f);
         train(player, 1);
     }
@@ -296,7 +299,7 @@ public final class Bombs {
     /** Damage to every monster in range, less further out. The thrower gets hurt too if they stand too close. */
     private static void blast(ServerLevel level, ServerPlayer thrower, Live b, double radius, double baseDamage) {
         double r = radius * (1 + 0.03 * (b.skill - 1));
-        double damage = baseDamage * (1 + 0.25 * (b.floor - 1)) * (1 + 0.1 * (b.skill - 1));
+        double damage = baseDamage * (1 + 0.25 * (b.floor - 1)) * (1 + 0.1 * (b.skill - 1)) * b.power;
         for (Mob m : monsters(level, b.pos, r)) {
             double dist = m.position().distanceTo(b.pos);
             float amount = (float) (damage * (1 - 0.5 * Math.min(1, dist / r)));

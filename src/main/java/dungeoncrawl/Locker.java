@@ -111,6 +111,8 @@ public final class Locker {
                 } else {
                     refund = BEDROLL_PRICE;
                 }
+            } else if (Workshop.tableOf(stack) != null) {
+                refund = Workshop.install(player, Workshop.tableOf(stack));
             } else if (Alchemy.isKit(stack)) {
                 if (!d.alchemy) {
                     d.alchemy = true;
