@@ -33,29 +33,115 @@ Overseer comments on your performance.
 - **Scales with the party**: monster counts and guardian health are set for one crawler and grow
   with every extra player. Party members can't hurt each other.
 
-## Installing
+## Getting started
 
-You need Minecraft: Java Edition 26.3.
+New to mods? Follow these steps in order. It takes about 15 minutes the first time, and you only
+do it once. Each friend who plays with you does the same steps on their own computer.
 
-1. Install the **Fabric Loader** for Minecraft 26.3 with the installer from
-   <https://fabricmc.net/use/installer/>. It adds a "fabric-loader-26.3" profile to the
-   Minecraft Launcher.
-2. Download **Fabric API** for 26.3 from <https://modrinth.com/mod/fabric-api>.
-3. Put both the Fabric API jar and `dungeon-crawl-0.2.0.jar` in your `mods` folder
-   (`%appdata%\.minecraft\mods` on Windows, `~/Library/Application Support/minecraft/mods` on
-   Mac). Create the folder if it does not exist.
-4. Start the game with the Fabric profile.
+**You need:** Minecraft: Java Edition (the PC/Mac version from the Minecraft Launcher, not the
+console or phone version), set to version **26.3**.
+
+### Step 1: Install Java (Mac only, if asked)
+
+The Fabric installer in step 2 is a Java program. The Minecraft Launcher brings its own Java for
+the game, but not for other programs, so a Mac usually needs it installed once.
+
+1. Find out which Mac you have: Apple menu → **About This Mac**. "Chip: Apple M…" means Apple
+   Silicon; "Processor: Intel" means Intel.
+2. Go to <https://adoptium.net/temurin/releases/> and choose **macOS**, **aarch64** (Apple
+   Silicon) or **x64** (Intel), **JRE**, version **25**.
+3. Download the **.pkg** file, open it and click through the installer.
+
+On Windows, skip this step unless the Fabric installer asks for Java; then get the Windows
+**.msi** from the same page.
+
+### Step 2: Install Fabric
+
+Fabric is the free mod loader that lets Minecraft run mods.
+
+1. Open the Minecraft Launcher once and close it, so Minecraft's game folder exists.
+2. Download the installer from <https://fabricmc.net/use/installer/>: **Download for Windows**
+   (.exe) or, on a Mac, **Download universal jar** (.jar).
+3. Open it.
+   - **Mac says it can't be opened:** go to **System Settings → Privacy & Security**, scroll to
+     **Security**, click **Open Anyway**, and open it again.
+   - **Mac does nothing when you double-click:** right-click the file → **Open With → Jar
+     Launcher**. If that isn't there, do step 1 first.
+4. In the installer: **Client** tab, **Minecraft Version 26.3**, leave the loader version as it
+   is and **Create profile** ticked, then click **Install**. Wait for the "installed
+   successfully" message.
+
+### Step 3: Download the two mod files
+
+1. **Fabric API**, a helper library this mod needs. Go to
+   <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
+   **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.2.0.jar`](downloads/dungeon-crawl-0.2.0.jar).
+   On GitHub, open the file and click the download button (down arrow) at the top right of the
+   file box.
+
+Don't download the repository's green **Code → Download ZIP** button; that's the source code, not
+the mod.
+
+### Step 4: Put both files in the mods folder
+
+1. Open Minecraft's folder:
+   - **Mac:** in Finder press **Shift + Command + G**, paste
+     `~/Library/Application Support/minecraft` and press Return.
+   - **Windows:** press **Windows + R**, paste `%appdata%\.minecraft` and press Enter.
+2. Open the **`mods`** folder. If there isn't one, create a new folder named exactly `mods`.
+3. Drag in the two `.jar` files from step 3. Nothing else goes in there: not the Fabric
+   installer, and not a source-code folder.
+
+### Step 5: Start the game with Fabric
+
+1. In the Minecraft Launcher, choose **Minecraft: Java Edition**.
+2. In the version picker next to the green **Play** button, choose **fabric-loader-26.3**.
+3. Click **Play**. If the launcher warns that it's modded, tick the box and click **Play** again.
+4. The bottom-left of the title screen should read **Minecraft 26.3 (Modded)**.
+
+### Step 6: Make a world and check the mod
+
+1. **Singleplayer → Create New World**. Game Mode **Survival**, Difficulty **Normal** (not
+   Peaceful: the dungeon needs monsters), and turn **Allow Commands** on.
+2. Once you're in the world, press **T** and type `/crawl`. A purple **Dungeon Crawl** heading
+   with a list of commands means everything works.
+3. Type `/crawl solo` to start your first crawl.
+
+Read [HOW_TO_PLAY.md](HOW_TO_PLAY.md) next: it explains the rules, the floors, loot and how to
+survive.
 
 ### Playing with friends
 
-All of the mod's logic runs on the server side and it only uses vanilla blocks, items and mobs.
-The player who hosts (a "Open to LAN" world or a Fabric server) needs the mod; friends who join
-should be able to connect with an unmodded 26.3 game. If a friend can't connect, have them
-install Fabric, Fabric API and the mod as well.
+Every friend installs the same things (steps 1 to 5). Then:
 
-## Playing
+- **On the same Wi-Fi:** the host opens their world, presses **Esc → Open to LAN**, turns
+  **Allow Commands** on and clicks **Start LAN World**. Friends choose **Multiplayer** on the
+  title screen; the world shows up in the list after a few seconds.
+- **From different houses:** Open to LAN doesn't reach across the internet. You need a Minecraft
+  server running Fabric 26.3 with Fabric API and this mod in its `mods` folder (a paid Minecraft
+  server host works, as does a spare computer with port forwarding).
 
-Set the difficulty to Easy or harder, then pick a mode:
+Once everyone is in the world, one player types `/crawl party` and everyone who isn't already in a
+crawl comes along. Anyone who joins the world later types `/crawl join`.
+
+The mod runs on the host's side and only uses normal Minecraft blocks, items and monsters, so in
+theory friends could join without installing it. That hasn't been tested, so installing it on
+every computer is the safe choice.
+
+### Something went wrong?
+
+| Problem | Fix |
+| --- | --- |
+| No **fabric-loader-26.3** in the launcher's version picker | Close and reopen the launcher. Still missing: run the Fabric installer again and click Install. |
+| The game crashes on start | Check the `mods` folder holds exactly the two `.jar` files, and that the Fabric API file ends in `+26.3.jar`. |
+| `/crawl` says "Unknown command" | The game was started without Fabric, or the mod isn't in `mods`. Go back to steps 4 and 5. |
+| `/crawl solo` says the dungeon needs monsters | The world is on Peaceful. Change it in **Options → Difficulty**, or type `/difficulty normal`. |
+
+## Commands
+
+Set the difficulty to Easy or harder, then pick a mode. [HOW_TO_PLAY.md](HOW_TO_PLAY.md) has
+the full player guide.
 
 | Command | What it does |
 | --- | --- |
@@ -75,7 +161,7 @@ Good to know:
   start a fresh world or empty your pockets first.
 - You are in Adventure mode inside the dungeon (no breaking or placing blocks), and your old game
   mode and position are restored when you leave.
-- When you die you drop your items as usual (unless the `keepInventory` game rule is on) and
+- When you die you drop your items as usual (unless the `keep_inventory` game rule is on) and
   respawn at the start of your floor.
 - The dungeon lives in its own dimension, so your overworld is untouched.
 - A run does not survive a server or world restart; anyone left inside is sent home when they
