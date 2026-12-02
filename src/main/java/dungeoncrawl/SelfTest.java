@@ -74,6 +74,16 @@ final class SelfTest {
         return profile.id();
     }
 
+    private static int countItem(net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (int i = 0; i < p().getInventory().getContainerSize(); i++) if (p().getInventory().getItem(i).is(item)) n += p().getInventory().getItem(i).getCount();
+        return n;
+    }
+
+    private static void look(double x, double y, double z, float yaw, float pitch) {
+        p().teleportTo((net.minecraft.server.level.ServerLevel) p().level(), x, y, z, java.util.Set.of(), yaw, pitch, false);
+    }
+
     private static Run.Member member() {
         return run().members.get(id);
     }
@@ -173,6 +183,12 @@ final class SelfTest {
                     p().connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
                 });
                 step(5, () -> {
+                    int spells = 0;
+                    for (int i = 0; i < p().getInventory().getContainerSize(); i++) if (Persona.spellOf(p().getInventory().getItem(i)) != null) spells++;
+                    check(spells == 1, "learned spell kept through death, not duplicated: " + spells);
+                    int dropped = f.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p().getBoundingBox().inflate(600),
+                            e -> Persona.spellOf(e.getItem()) != null).size();
+                    check(dropped == 0, "no spell items dropped on death");
                     check(p().isAlive() && p().level().dimension().equals(DungeonCrawl.DUNGEON), "respawned into dungeon");
                     check(floor().roomAt(p().blockPosition()) == floor().start, "respawned at floor start");
                     check(p().gameMode() == GameType.ADVENTURE, "still adventure");
@@ -342,6 +358,31 @@ final class SelfTest {
             check(Persona.cast(p(), member(), Persona.Spell.MENDING) && member().mana < 15, "casting costs mana");
             check(Loot.pawnOffers().size() > 20, "Pawnbroker buys gear");
             check(f.traders.size() == 2, "Quartermaster and Pawnbroker in the start room");
+
+            // Bought items install themselves; a duplicate is refunded.
+            int emeraldsBefore = countItem(net.minecraft.world.item.Items.EMERALD);
+            p().getInventory().setItem(22, Locker.deed(2));
+            p().getInventory().setItem(23, Locker.bedroll());
+            Locker.autoInstall(p());
+            check(d.lockerSize == 27 && p().getInventory().getItem(22).isEmpty(), "locker upgrade installed itself and left the inventory");
+            check(p().getInventory().getItem(23).isEmpty() && countItem(net.minecraft.world.item.Items.EMERALD) == emeraldsBefore + 20,
+                    "duplicate bedroll refunded: " + (countItem(net.minecraft.world.item.Items.EMERALD) - emeraldsBefore));
+
+            // Blink Step never lands inside a wall or over a hole.
+            look(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 0f, -60f);
+            Vec3 blink = Persona.blinkTarget(p(), 12);
+            check(blink != null, "blink found a spot");
+            if (blink != null) {
+                net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(blink);
+                check(f.level.getBlockState(at).isAir() && f.level.getBlockState(at.above()).isAir()
+                        && !f.level.getBlockState(at.below()).isAir() && Math.abs(blink.y - p().getY()) < 0.01,
+                        "blink spot is open floor at the same height: " + at);
+            }
+            look(c.getX() + 0.5, c.getY(), c.getZ() + 6.5, 0f, 0f);
+            Vec3 wall = Persona.blinkTarget(p(), 12);
+            check(wall == null || f.roomAt(net.minecraft.core.BlockPos.containing(wall)) != null || !f.level.getBlockState(net.minecraft.core.BlockPos.containing(wall)).isSolid(),
+                    "blink toward a wall stops before it");
+            p().teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
             // Alchemy: buy the table, brew a potion from monster parts.
             check(f.level.getBlockState(c.offset(-3, 0, -4)).is(net.minecraft.world.level.block.Blocks.BREWING_STAND), "brewing stand in the start room");
             Alchemy.useKit(p(), Alchemy.kit());

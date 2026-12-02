@@ -46,7 +46,8 @@ emeralds, XP and loot, but it costs time.
 
 The bar at the top of the screen counts down. The Overseer warns you at 5 minutes, 1 minute and
 30 seconds, and the last 10 seconds count down in red. **When it hits zero the floor collapses,
-and everyone still on it is eliminated**, whatever lives they have left.
+and everyone still on it is eliminated**, whatever lives they have left. That includes anyone
+who is on the death screen or offline at that moment.
 
 Bigger floors get more time:
 
@@ -163,18 +164,19 @@ trade them with villagers or craft an emerald block in your own world.
 
 ## Your personal space: locker and bedroll
 
-- **Locker Deed (15 emeralds):** right-click it to get a **personal locker with 9 slots**. Open it
+- **Locker Deed (15 emeralds):** gives you a **personal locker with 9 slots**. It installs itself
+  the moment you buy it, so it never takes up a slot in your inventory. Open it
   at the **barrel** in any start or safe room. What you put in stays there between floors, deaths
   and runs, so keep a backup weapon and armour in it. **Locker Upgrades** take it to 27 slots (40)
   and then 54 slots (90).
-- **Bedroll (20 emeralds):** right-click it once to unpack it for good. After that, when you die
+- **Bedroll (20 emeralds):** unpacks itself for good the moment you buy it. After that, when you die
   you respawn in the **last start or safe room you walked through** on that floor, instead of the
   start room. Pair it with the locker: die, and wake up next to your backup gear.
 
 ## Alchemy: brewing potions
 
-Buy an **Alchemy Table** from the Quartermaster (25 emeralds) and right-click it to set it up for
-good. Then right-click the **brewing stand** in any start or safe room (or type `/crawl alchemy`
+Buy an **Alchemy Table** from the Quartermaster (25 emeralds). It sets itself up the moment you buy
+it. Then right-click the **brewing stand** in any start or safe room (or type `/crawl alchemy`
 while standing in one). A list of potions appears in chat: green ones you have the parts for,
 grey ones you don't. Hover over one to see what it does, and click it to brew.
 
@@ -240,7 +242,8 @@ Stats are kept between runs.
 
 ## Spells and spell tomes
 
-Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
+Spells are skills, not loot: **you never drop them when you die**, and they're back in your
+inventory when you respawn. Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
 which turn up in Silver loot boxes and better. Right-click a tome to learn its spell for good:
 from then on its spell item appears in your inventory whenever you're in the dungeon.
 **You can only learn a spell if its mana cost fits in your max mana**, so a big spell may need
@@ -253,7 +256,7 @@ their levels.
 | Tome spell | Mana | Recharge | What it does |
 | --- | --- | --- | --- |
 | **Mending** | 8 | 8 s | Heals you and every crawler within 8 blocks |
-| **Blink Step** | 6 | 6 s | Teleports you up to 12 blocks where you're looking |
+| **Blink Step** | 6 | 6 s | Teleports you up to 12 blocks straight ahead along the floor, stopping before walls and gaps |
 | **Lantern** | 4 | 20 s | Lights up every monster within 32 blocks through walls; you see in the dark |
 | **Dread** | 7 | 12 s | Monsters within 7 blocks panic: pushed away, slowed and weakened |
 | **Frost Storm** | 12 | 10 s | Ice storm where you look: damages and slows every monster within 4 blocks |

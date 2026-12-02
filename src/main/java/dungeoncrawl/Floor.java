@@ -120,7 +120,9 @@ public final class Floor {
         this.level = run.level;
         this.rng = RandomSource.create();
         this.grid = Math.min(3 + (number - 1) / 2, 6);
-        this.origin = new BlockPos(number * 1024, BASE_Y, run.index * 1024);
+        // Every floor this run builds gets its own patch of ground, even a rebuilt one, so leftovers of an
+        // old floor (blocks or monsters in unloaded chunks) can never turn up inside a new one.
+        this.origin = new BlockPos(run.nextSlot() * 1024, BASE_Y, run.index * 1024);
         this.rooms = new Room[grid][grid];
         this.east = new boolean[grid][grid];
         this.south = new boolean[grid][grid];
@@ -836,6 +838,8 @@ public final class Floor {
         List<ServerPlayer> doomed = run.playersOnFloor(number, true);
         close();
         for (ServerPlayer p : doomed) run.eliminate(p);
+        // Crawlers who were on the death screen or offline when it fell are lost with it.
+        run.loseAbsent(number);
     }
 
     /** Removes everything that lives on this floor. The blocks stay; nobody is coming back for them. */

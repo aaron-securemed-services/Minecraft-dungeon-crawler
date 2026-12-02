@@ -34,6 +34,7 @@ public final class Alchemy {
     private Alchemy() {}
 
     private static final String KIT_TAG = "dungeoncrawl_alchemy";
+    static final int KIT_PRICE = 25;
     private static final String MANA_TAG = "dungeoncrawl_mana";
 
     public record Recipe(String id, String title, Map<Item, Integer> parts, Supplier<ItemStack> result, String effect) {}
@@ -71,7 +72,7 @@ public final class Alchemy {
         stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace("brewing_stand"));
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Alchemy Table").withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.LIGHT_PURPLE)));
         List<Component> lore = new ArrayList<>();
-        for (String line : ItemInfo.wrap("Right-click to set it up in your personal space. Then use the brewing stand in any start or safe room to brew potions from monster parts."))
+        for (String line : ItemInfo.wrap("Sets itself up as soon as you buy it. Then use the brewing stand in any start or safe room to brew potions from monster parts."))
             lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
         stack.set(DataComponents.LORE, new ItemLore(lore));
         CompoundTag tag = new CompoundTag();

@@ -164,6 +164,17 @@ public class DungeonCrawl implements ModInitializer {
             return r == null || !r.isMember(attacker.getUUID());
         });
 
+        // Spells are skills, not items: take them out before death drops anything. They come back on
+        // respawn (or straight away if a totem saves you).
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof ServerPlayer player && runOf(player.getUUID()) != null) {
+                Persona.removeSpellItems(player);
+                Run r = runOf(player.getUUID());
+                r.afterDeathCheck(player);
+            }
+            return true;
+        });
+
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             Run r = runOf(newPlayer.getUUID());
             if (r != null) r.onRespawn(newPlayer);

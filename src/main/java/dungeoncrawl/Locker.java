@@ -55,8 +55,8 @@ public final class Locker {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(name).withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.GOLD)));
         List<Component> lore = new ArrayList<>();
         for (String line : ItemInfo.wrap((level == 1 ? "Gives you a personal locker" : "Makes your locker bigger")
-                + ". Open it at the barrel in any start or safe room. What you put in stays there between floors, deaths and runs."
-                + (level > 1 ? " Needs the previous size first." : "") + " Right-click to use."))
+                + ". Installs itself as soon as you buy it. Open it at the barrel in any start or safe room. "
+                + "What you put in stays there between floors, deaths and runs."))
             lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
         stack.set(DataComponents.LORE, new ItemLore(lore));
         CompoundTag tag = new CompoundTag();
@@ -70,7 +70,7 @@ public final class Locker {
         stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace("red_bed"));
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Bedroll").withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.GOLD)));
         List<Component> lore = new ArrayList<>();
-        for (String line : ItemInfo.wrap("Right-click to unpack it for good. From then on you respawn in the last start or safe room you walked through, instead of at the start of the floor."))
+        for (String line : ItemInfo.wrap("Unpacks itself as soon as you buy it. From then on you respawn in the last start or safe room you walked through, instead of at the start of the floor."))
             lore.add(Component.literal(line).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)));
         stack.set(DataComponents.LORE, new ItemLore(lore));
         CompoundTag tag = new CompoundTag();
@@ -78,6 +78,60 @@ public final class Locker {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return stack;
     }
+
+    /**
+     * Anything bought for your personal space installs itself as soon as it's in your inventory, so it
+     * never takes up a slot. If you already have it, the emeralds are refunded.
+     */
+    public static void autoInstall(ServerPlayer player) {
+        var inv = player.getInventory();
+        Store.PlayerData d = Store.get(player.getUUID());
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) continue;
+            CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+            if (data == null || !stack.is(Items.PAPER)) continue;
+            CompoundTag tag = data.copyTag();
+            int refund = 0;
+            if (tag.contains(DEED_TAG)) {
+                int level = Math.max(1, Math.min(3, tag.getIntOr(DEED_TAG, 1)));
+                if (SIZES[level] > d.lockerSize) {
+                    flush(player.getUUID());
+                    open.remove(player.getUUID());
+                    d.lockerSize = SIZES[level];
+                    Announcer.say(player, "Locker installed: " + d.lockerSize + " slots. Open it at the barrel in any start or safe room.");
+                    Announcer.sound(player, SoundEvents.CHEST_OPEN, 1f);
+                } else {
+                    refund = DEED_PRICES[level];
+                }
+            } else if (tag.contains(BEDROLL_TAG)) {
+                if (!d.bedroll) {
+                    d.bedroll = true;
+                    Announcer.say(player, "Bedroll unpacked in your personal space. You'll wake up in the last safe room you walked through.");
+                } else {
+                    refund = BEDROLL_PRICE;
+                }
+            } else if (Alchemy.isKit(stack)) {
+                if (!d.alchemy) {
+                    d.alchemy = true;
+                    Announcer.say(player, "Alchemy Table set up in your personal space. Use the brewing stand in any start or safe room.");
+                } else {
+                    refund = Alchemy.KIT_PRICE;
+                }
+            } else {
+                continue;
+            }
+            int count = stack.getCount();
+            inv.setItem(i, ItemStack.EMPTY);
+            if (refund > 0) {
+                Loot.give(player, Loot.coins(refund * count));
+                Announcer.info(player, "You already have that, so the Quartermaster gave you your " + refund * count + " emeralds back.");
+            }
+        }
+    }
+
+    static final int[] DEED_PRICES = {0, 15, 40, 90};
+    static final int BEDROLL_PRICE = 20;
 
     /** Handles right-clicking a deed or bedroll. Returns true if the item was one of ours. */
     public static boolean use(ServerPlayer player, ItemStack held) {
