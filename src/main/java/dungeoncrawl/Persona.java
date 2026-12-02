@@ -1,0 +1,469 @@
+package dungeoncrawl;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.ServerScoreboard;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Races and classes, chosen on floor 3. A race changes how big you are, your title, your particle
+ * trail and outfit colour, plus a few stats. A class changes stats, gives a starting kit and one spell.
+ */
+public final class Persona {
+    private Persona() {}
+
+    public static final int PICK_FLOOR = 3;
+    public static final int MAX_CHANGES = 2;
+    private static final String SPELL_TAG = "dungeoncrawl_spell";
+    private static final String TEAM_PREFIX = "dc_";
+
+    /** One stat change: which attribute, how much, and how it is applied. */
+    record Stat(Holder<Attribute> attribute, double amount, AttributeModifier.Operation op) {
+        static Stat add(Holder<Attribute> a, double v) {
+            return new Stat(a, v, AttributeModifier.Operation.ADD_VALUE);
+        }
+
+        static Stat percent(Holder<Attribute> a, double v) {
+            return new Stat(a, v, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        }
+    }
+
+    public enum Race {
+        HOLDOUT("Holdout", 0xEDEDED, 1.0, null, List.of(),
+                List.of(),
+                "You stay exactly as you are. Plain and dependable, and you earn 15% more XP."),
+        STONEBORN("Stoneborn", 0xB0896F, 0.8, ParticleTypes.WHITE_ASH, List.of(),
+                List.of(Stat.add(Attributes.MAX_HEALTH, 4), Stat.add(Attributes.ARMOR, 3),
+                        Stat.add(Attributes.KNOCKBACK_RESISTANCE, 0.5), Stat.percent(Attributes.MOVEMENT_SPEED, -0.08)),
+                "Short and solid as a wall. +2 hearts, +3 armour, hard to knock back, a little slower."),
+        SPRITE("Sprite", 0xFF8AD8, 0.55, ParticleTypes.CHERRY_LEAVES, List.of(),
+                List.of(Stat.add(Attributes.MAX_HEALTH, -4), Stat.percent(Attributes.MOVEMENT_SPEED, 0.18),
+                        Stat.percent(Attributes.JUMP_STRENGTH, 0.25), Stat.add(Attributes.SAFE_FALL_DISTANCE, 20)),
+                "Tiny and quick. Much faster, jumps higher, never takes fall damage, but 2 fewer hearts."),
+        OGREKIN("Ogrekin", 0x8BC34A, 1.45, ParticleTypes.COMPOSTER, List.of(),
+                List.of(Stat.add(Attributes.MAX_HEALTH, 10), Stat.add(Attributes.ATTACK_DAMAGE, 2),
+                        Stat.add(Attributes.ENTITY_INTERACTION_RANGE, 1), Stat.add(Attributes.STEP_HEIGHT, 0.5),
+                        Stat.percent(Attributes.MOVEMENT_SPEED, -0.10)),
+                "Huge, and hits like a falling tree. +5 hearts, +2 damage, longer reach, steps over blocks, slower."),
+        EMBERKIN("Emberkin", 0xFF7043, 1.0, ParticleTypes.FLAME, List.of(MobEffects.FIRE_RESISTANCE),
+                List.of(Stat.add(Attributes.ATTACK_DAMAGE, 1)),
+                "Born in a furnace. Immune to fire and lava, +1 damage, and leaves a trail of sparks."),
+        SHADELING("Shadeling", 0x9575CD, 0.9, ParticleTypes.SMOKE, List.of(MobEffects.NIGHT_VISION),
+                List.of(Stat.add(Attributes.MAX_HEALTH, -2), Stat.percent(Attributes.MOVEMENT_SPEED, 0.10)),
+                "A creature of the dark. Sees in the dark and moves faster, but 1 fewer heart.");
+
+        public final String title;
+        public final int color;
+        final double scale;
+        final ParticleOptions particle;
+        final List<Holder<MobEffect>> effects;
+        final List<Stat> stats;
+        public final String description;
+
+        Race(String title, int color, double scale, ParticleOptions particle, List<Holder<MobEffect>> effects, List<Stat> stats, String description) {
+            this.title = title;
+            this.color = color;
+            this.scale = scale;
+            this.particle = particle;
+            this.effects = effects;
+            this.stats = stats;
+            this.description = description;
+        }
+    }
+
+    public enum Spell {
+        GROUND_SLAM("Ground Slam", "heavy_core", 12, "Slam the floor: hurts and throws back every monster within 4 blocks."),
+        VOLLEY("Arrow Volley", "spectral_arrow", 10, "Fires a fan of 5 arrows where you look. Needs no arrows."),
+        IRON_SKIN("Iron Skin", "turtle_scute", 30, "For 8 seconds you take much less damage and get 4 extra hearts. Nearby monsters turn on you."),
+        DASH("Blink Dash", "feather", 6, "Dash forward several blocks. You can't be hurt for a moment."),
+        HEX_BOLT("Hex Bolt", "amethyst_shard", 4, "A bolt of magic hits the first monster you look at (up to 16 blocks) and slows it."),
+        SMOKE_BOMB("Smoke Bomb", "ender_eye", 25, "You turn invisible and fast for 6 seconds, and nearby monsters lose track of you.");
+
+        public final String title;
+        final String model;
+        public final int cooldownSeconds;
+        public final String description;
+
+        Spell(String title, String model, int cooldownSeconds, String description) {
+            this.title = title;
+            this.model = model;
+            this.cooldownSeconds = cooldownSeconds;
+            this.description = description;
+        }
+    }
+
+    public enum CrawlerClass {
+        BRAWLER("Brawler", 0xE53935, Spell.GROUND_SLAM,
+                List.of(Stat.add(Attributes.ATTACK_DAMAGE, 3), Stat.add(Attributes.ARMOR, 2)),
+                "+3 damage with anything, fists included, and +2 armour."),
+        SHARPSHOOTER("Sharpshooter", 0x66BB6A, Spell.VOLLEY,
+                List.of(Stat.percent(Attributes.MOVEMENT_SPEED, 0.05)),
+                "Starts with a Power II bow and 64 arrows, and is a little faster on their feet."),
+        BULWARK("Bulwark", 0x42A5F5, Spell.IRON_SKIN,
+                List.of(Stat.add(Attributes.MAX_HEALTH, 8), Stat.add(Attributes.ARMOR, 4), Stat.add(Attributes.ARMOR_TOUGHNESS, 2),
+                        Stat.add(Attributes.KNOCKBACK_RESISTANCE, 0.4), Stat.percent(Attributes.MOVEMENT_SPEED, -0.05)),
+                "+4 hearts, +4 armour, hard to knock back. Starts with an iron chestplate."),
+        DUELIST("Duelist", 0xFDD835, Spell.DASH,
+                List.of(Stat.percent(Attributes.ATTACK_SPEED, 0.40), Stat.percent(Attributes.MOVEMENT_SPEED, 0.12)),
+                "Swings 40% faster and moves 12% faster. Starts with a Sharpness I iron sword."),
+        HEXER("Hexer", 0xAB47BC, Spell.HEX_BOLT,
+                List.of(),
+                "Clearing a room heals you 3 hearts. Starts with harming and healing splash potions."),
+        SCAVENGER("Scavenger", 0x8D6E63, Spell.SMOKE_BOMB,
+                List.of(),
+                "Gets double emeralds from cleared rooms and guardians. Starts with 16 emeralds.");
+
+        public final String title;
+        public final int color;
+        public final Spell spell;
+        final List<Stat> stats;
+        public final String description;
+
+        CrawlerClass(String title, int color, Spell spell, List<Stat> stats, String description) {
+            this.title = title;
+            this.color = color;
+            this.spell = spell;
+            this.stats = stats;
+            this.description = description;
+        }
+    }
+
+    public static Race race(String name) {
+        for (Race r : Race.values()) if (r.name().equalsIgnoreCase(name) || r.title.equalsIgnoreCase(name)) return r;
+        return null;
+    }
+
+    public static CrawlerClass crawlerClass(String name) {
+        for (CrawlerClass c : CrawlerClass.values()) if (c.name().equalsIgnoreCase(name) || c.title.equalsIgnoreCase(name)) return c;
+        return null;
+    }
+
+    // ---------------------------------------------------------------- the choosing menu
+
+    private static MutableComponent option(String label, int color, String description, String command) {
+        return Component.literal("[" + label + "]").withColor(color).withStyle(s -> s.withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(description + "\nClick to choose."))));
+    }
+
+    /** Clickable chat menu. Hovering an option explains it; clicking runs the command. */
+    public static void showMenu(ServerPlayer player, Run.Member m) {
+        player.sendSystemMessage(Component.literal("═══ Choose who you are ═══").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        player.sendSystemMessage(Component.literal("Hover over a name to read about it, click to choose. "
+                + "You can change each choice " + MAX_CHANGES + " times while you are on floor " + PICK_FLOOR + "; after that it is locked for the run.")
+                .withStyle(ChatFormatting.GRAY));
+        MutableComponent races = Component.literal("Race: ").withStyle(ChatFormatting.WHITE);
+        for (Race r : Race.values()) races.append(option(r.title, r.color, r.description, "/crawl race " + r.name().toLowerCase())).append(" ");
+        player.sendSystemMessage(races);
+        MutableComponent classes = Component.literal("Class: ").withStyle(ChatFormatting.WHITE);
+        for (CrawlerClass c : CrawlerClass.values()) {
+            classes.append(option(c.title, c.color, c.description + "\nSpell: " + c.spell.title + " — " + c.spell.description,
+                    "/crawl class " + c.name().toLowerCase())).append(" ");
+        }
+        player.sendSystemMessage(classes);
+        player.sendSystemMessage(Component.literal("Now: " + (m.race == null ? "no race" : m.race.title) + ", "
+                + (m.cls == null ? "no class" : m.cls.title)
+                + " · race changes left " + (MAX_CHANGES - m.raceChanges) + ", class changes left " + (MAX_CHANGES - m.classChanges))
+                .withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    // ---------------------------------------------------------------- stats and looks
+
+    private static Identifier id(String kind, Holder<Attribute> attribute) {
+        String attr = attribute.unwrapKey().map(k -> k.identifier().getPath()).orElse("x").replace('.', '_');
+        return Identifier.fromNamespaceAndPath(DungeonCrawl.MOD_ID, kind + "_" + attr);
+    }
+
+    private static final List<Holder<Attribute>> TOUCHED = List.of(Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE, Attributes.ARMOR,
+            Attributes.ARMOR_TOUGHNESS, Attributes.KNOCKBACK_RESISTANCE, Attributes.MOVEMENT_SPEED, Attributes.ATTACK_SPEED,
+            Attributes.ENTITY_INTERACTION_RANGE, Attributes.STEP_HEIGHT, Attributes.SAFE_FALL_DISTANCE, Attributes.JUMP_STRENGTH,
+            Attributes.SCALE);
+
+    private static void clearModifiers(ServerPlayer player) {
+        for (Holder<Attribute> a : TOUCHED) {
+            AttributeInstance inst = player.getAttribute(a);
+            if (inst == null) continue;
+            inst.removeModifier(id("race", a));
+            inst.removeModifier(id("class", a));
+        }
+    }
+
+    private static void addStat(ServerPlayer player, String kind, Stat stat) {
+        AttributeInstance inst = player.getAttribute(stat.attribute());
+        if (inst == null) return;
+        inst.removeModifier(id(kind, stat.attribute()));
+        inst.addPermanentModifier(new AttributeModifier(id(kind, stat.attribute()), stat.amount(), stat.op()));
+    }
+
+    private static final List<Holder<MobEffect>> RACE_EFFECTS = List.of(MobEffects.FIRE_RESISTANCE, MobEffects.NIGHT_VISION);
+
+    /** Puts the player's race and class on them: stats, size, title, outfit colour and permanent effects. */
+    public static void apply(ServerPlayer player, Race race, CrawlerClass cls) {
+        clearModifiers(player);
+        if (race != null) {
+            for (Stat s : race.stats) addStat(player, "race", s);
+            if (race.scale != 1.0) addStat(player, "race", Stat.add(Attributes.SCALE, race.scale - 1.0));
+        }
+        if (cls != null) for (Stat s : cls.stats) addStat(player, "class", s);
+        if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
+        refreshEffects(player, race);
+        setTeam(player, race, cls);
+        if (race != null) dyeOutfit(player, race.color);
+    }
+
+    /** Race effects last forever, but milk, totems and death clear them, so they are topped up regularly. */
+    public static void refreshEffects(ServerPlayer player, Race race) {
+        for (Holder<MobEffect> e : RACE_EFFECTS) {
+            boolean wanted = race != null && race.effects.contains(e);
+            MobEffectInstance have = player.getEffect(e);
+            if (wanted && (have == null || !have.isInfiniteDuration())) {
+                player.addEffect(new MobEffectInstance(e, MobEffectInstance.INFINITE_DURATION, 0, true, false, true));
+            } else if (!wanted && have != null && have.isInfiniteDuration()) {
+                player.removeEffect(e);
+            }
+        }
+    }
+
+    private static void dyeOutfit(ServerPlayer player, int color) {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack worn = player.getItemBySlot(slot);
+            if (worn.is(Items.LEATHER_HELMET) || worn.is(Items.LEATHER_CHESTPLATE) || worn.is(Items.LEATHER_LEGGINGS) || worn.is(Items.LEATHER_BOOTS)) {
+                worn.set(DataComponents.DYED_COLOR, new DyedItemColor(color));
+            }
+        }
+    }
+
+    /** A scoreboard team per race and class puts a coloured title over your head and in the player list. */
+    private static void setTeam(ServerPlayer player, Race race, CrawlerClass cls) {
+        ServerScoreboard board = player.level().getServer().getScoreboard();
+        String who = player.getScoreboardName();
+        leaveTeam(player);
+        if (race == null && cls == null) return;
+        String name = TEAM_PREFIX + (race == null ? "x" : race.ordinal()) + "_" + (cls == null ? "x" : cls.ordinal());
+        PlayerTeam team = board.getPlayerTeam(name);
+        if (team == null) {
+            team = board.addPlayerTeam(name);
+            MutableComponent prefix = Component.literal("[");
+            if (race != null) prefix.append(Component.literal(race.title).withColor(race.color));
+            if (race != null && cls != null) prefix.append(" ");
+            if (cls != null) prefix.append(Component.literal(cls.title).withColor(cls.color));
+            prefix.append("] ");
+            team.setPlayerPrefix(prefix.withStyle(ChatFormatting.GRAY));
+            team.setDisplayName(Component.literal("Crawlers"));
+        }
+        board.addPlayerToTeam(who, team);
+    }
+
+    private static void leaveTeam(ServerPlayer player) {
+        ServerScoreboard board = player.level().getServer().getScoreboard();
+        PlayerTeam current = board.getPlayersTeam(player.getScoreboardName());
+        if (current != null && current.getName().startsWith(TEAM_PREFIX)) board.removePlayerFromTeam(player.getScoreboardName(), current);
+    }
+
+    /** Takes off everything a race and class did. Safe to call on anyone. */
+    public static void remove(ServerPlayer player) {
+        clearModifiers(player);
+        refreshEffects(player, null);
+        leaveTeam(player);
+        removeSpellItems(player);
+        if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
+    }
+
+    public static void trail(ServerPlayer player, Race race) {
+        if (race == null || race.particle == null || player.isSpectator() || player.isInvisible()) return;
+        ((ServerLevel) player.level()).sendParticles(race.particle, player.getX(), player.getY() + 0.15, player.getZ(), 1, 0.2, 0.05, 0.2, 0.01);
+    }
+
+    // ---------------------------------------------------------------- class kit and spell item
+
+    public static void giveKit(ServerPlayer player, CrawlerClass cls) {
+        List<ItemStack> kit = new ArrayList<>();
+        switch (cls) {
+            case BRAWLER -> kit.add(new ItemStack(Items.COOKED_BEEF, 6));
+            case SHARPSHOOTER -> {
+                kit.add(Loot.ench(player, Items.BOW, Enchantments.POWER, 2));
+                kit.add(new ItemStack(Items.ARROW, 64));
+            }
+            case BULWARK -> kit.add(new ItemStack(Items.IRON_CHESTPLATE));
+            case DUELIST -> kit.add(Loot.ench(player, Items.IRON_SWORD, Enchantments.SHARPNESS, 1));
+            case HEXER -> {
+                for (int i = 0; i < 3; i++) kit.add(Loot.potion(Potions.HARMING, true));
+                for (int i = 0; i < 3; i++) kit.add(Loot.potion(Potions.HEALING, true));
+            }
+            case SCAVENGER -> kit.add(Loot.coins(16));
+        }
+        for (ItemStack s : kit) Loot.give(player, ItemInfo.annotate(s));
+    }
+
+    public static ItemStack spellItem(Spell spell) {
+        ItemStack stack = new ItemStack(Items.STICK);
+        stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace(spell.model));
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Spell: " + spell.title)
+                .withStyle(s -> s.withItalic(false).withBold(true).withColor(ChatFormatting.LIGHT_PURPLE)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal(spell.description).withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)),
+                Component.literal("Hold it and right-click to cast. Recharges in " + spell.cooldownSeconds + " seconds.")
+                        .withStyle(s -> s.withItalic(false).withColor(ChatFormatting.DARK_GRAY)))));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        stack.set(DataComponents.MAX_STACK_SIZE, 1);
+        CompoundTag tag = new CompoundTag();
+        tag.putString(SPELL_TAG, spell.name());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    public static Spell spellOf(ItemStack stack) {
+        if (stack.isEmpty() || !stack.is(Items.STICK)) return null;
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return null;
+        String name = data.copyTag().getStringOr(SPELL_TAG, "");
+        for (Spell s : Spell.values()) if (s.name().equals(name)) return s;
+        return null;
+    }
+
+    public static void removeSpellItems(ServerPlayer player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (spellOf(inv.getItem(i)) != null) inv.setItem(i, ItemStack.EMPTY);
+        }
+    }
+
+    public static void giveSpell(ServerPlayer player, Spell spell) {
+        removeSpellItems(player);
+        Loot.give(player, spellItem(spell));
+    }
+
+    // ---------------------------------------------------------------- casting
+
+    private static final Map<UUID, Long> readyAt = new HashMap<>();
+
+    private static List<Mob> monstersNear(ServerPlayer player, double radius) {
+        AABB box = player.getBoundingBox().inflate(radius);
+        return player.level().getEntitiesOfClass(Mob.class, box,
+                m -> m.isAlive() && m.entityTags().contains(Floor.MOB_TAG) && !(m instanceof WanderingTrader));
+    }
+
+    /** Casts the spell if it has recharged. Returns true if it went off. */
+    public static boolean cast(ServerPlayer player, Spell spell, int floor) {
+        ServerLevel level = (ServerLevel) player.level();
+        long now = level.getServer().getTickCount();
+        long ready = readyAt.getOrDefault(player.getUUID(), 0L);
+        if (now < ready) {
+            player.sendSystemMessage(Component.literal(spell.title + " recharges in " + ((ready - now + 19) / 20) + "s")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return false;
+        }
+        float power = 5 + floor;
+        switch (spell) {
+            case GROUND_SLAM -> {
+                for (Mob m : monstersNear(player, 4)) {
+                    m.hurtServer(level, player.damageSources().playerAttack(player), power);
+                    Vec3 away = m.position().subtract(player.position()).normalize();
+                    m.push(away.x * 1.2, 0.45, away.z * 1.2);
+                }
+                level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2, player.getZ(), 6, 1.8, 0.1, 1.8, 0);
+                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.6f, 1.4f);
+            }
+            case VOLLEY -> {
+                for (int i = -2; i <= 2; i++) {
+                    Arrow arrow = new Arrow(level, player, new ItemStack(Items.ARROW), null);
+                    arrow.shootFromRotation(player, player.getXRot(), player.getYRot() + i * 8f, 0f, 2.6f, 1f);
+                    arrow.setBaseDamage(2.0 + floor * 0.3);
+                    arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+                    level.addFreshEntity(arrow);
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1f, 0.9f);
+            }
+            case IRON_SKIN -> {
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 160, 1));
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 160, 1));
+                for (Mob m : monstersNear(player, 10)) m.setTarget(player);
+                level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.2f);
+            }
+            case DASH -> {
+                Vec3 look = player.getLookAngle();
+                player.setDeltaMovement(look.x * 1.8, 0.25, look.z * 1.8);
+                player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20, 4, false, false, false));
+                level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.5, player.getZ(), 10, 0.3, 0.3, 0.3, 0.02);
+                level.playSound(null, player.blockPosition(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.8f, 1.2f);
+            }
+            case HEX_BOLT -> {
+                Vec3 eye = player.getEyePosition();
+                Vec3 step = player.getLookAngle().scale(0.5);
+                Vec3 at = eye;
+                Mob hit = null;
+                for (int i = 0; i < 32 && hit == null; i++) {
+                    at = at.add(step);
+                    if (!level.getBlockState(net.minecraft.core.BlockPos.containing(at)).isAir()) break;
+                    level.sendParticles(ParticleTypes.WITCH, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+                    for (Mob m : monstersNear(player, 17)) {
+                        if (m.getBoundingBox().inflate(0.4).contains(at)) {
+                            hit = m;
+                            break;
+                        }
+                    }
+                }
+                if (hit != null) {
+                    hit.hurtServer(level, player.damageSources().indirectMagic(player, player), power);
+                    hit.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+                    level.sendParticles(ParticleTypes.ENCHANTED_HIT, hit.getX(), hit.getY() + 1, hit.getZ(), 12, 0.3, 0.5, 0.3, 0.1);
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.8f, 1.5f);
+            }
+            case SMOKE_BOMB -> {
+                player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 120, 0));
+                player.addEffect(new MobEffectInstance(MobEffects.SPEED, 120, 1));
+                for (Mob m : monstersNear(player, 12)) if (m.getTarget() == player) m.setTarget(null);
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1, player.getZ(), 30, 0.8, 0.8, 0.8, 0.02);
+                level.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8f, 1.0f);
+            }
+        }
+        readyAt.put(player.getUUID(), now + spell.cooldownSeconds * 20L);
+        ItemStack held = player.getMainHandItem();
+        if (spellOf(held) != null) player.getCooldowns().addCooldown(held, spell.cooldownSeconds * 20);
+        Achievement.grant(player, Achievement.FIRST_SPELL);
+        return true;
+    }
+}

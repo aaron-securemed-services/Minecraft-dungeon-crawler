@@ -57,7 +57,7 @@ public final class Loot {
 
         /** The box tier a treasure room on this floor pays out. */
         public static Tier forFloor(int floor) {
-            return floor >= 9 ? PLATINUM : floor >= 6 ? GOLD : floor >= 3 ? SILVER : BRONZE;
+            return floor >= 14 ? PLATINUM : floor >= 9 ? GOLD : floor >= 4 ? SILVER : BRONZE;
         }
     }
 
@@ -103,10 +103,15 @@ public final class Loot {
                 .append(Component.literal(tier.label + " Loot Box").withColor(tier.color))
                 .append(Component.literal(":").withStyle(ChatFormatting.GRAY)));
         for (ItemStack prize : prizes) {
+            ItemInfo.annotate(prize);
+            String what = ItemInfo.summary(prize);
             player.sendSystemMessage(Component.literal("  + " + prize.getCount() + "x ").withStyle(ChatFormatting.GRAY)
-                    .append(prize.getHoverName()));
+                    .append(prize.getHoverName().copy().withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(what.isEmpty() ? "" : " — " + what).withStyle(ChatFormatting.GRAY)));
             give(player, prize);
         }
+        player.sendSystemMessage(Component.literal("  (Hover over an item in your inventory to read what it does again.)")
+                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         Announcer.sound(player, SoundEvents.CHEST_OPEN, 1.2f);
         Announcer.sound(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f);
 
@@ -115,14 +120,14 @@ public final class Loot {
         if (data.boxesOpened >= 10) Achievement.grant(player, Achievement.UNBOXING);
     }
 
-    private static ItemStack ench(ServerPlayer player, Item item, ResourceKey<Enchantment> key, int level) {
+    static ItemStack ench(ServerPlayer player, Item item, ResourceKey<Enchantment> key, int level) {
         ItemStack stack = new ItemStack(item);
         Holder<Enchantment> holder = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
         stack.enchant(holder, level);
         return stack;
     }
 
-    private static ItemStack potion(Holder<net.minecraft.world.item.alchemy.Potion> potion, boolean splash) {
+    static ItemStack potion(Holder<net.minecraft.world.item.alchemy.Potion> potion, boolean splash) {
         return PotionContents.createItemStack(splash ? Items.SPLASH_POTION : Items.POTION, potion);
     }
 
@@ -186,13 +191,13 @@ public final class Loot {
 
     /** Basic gear for every crawler: enough to survive the first rooms, not enough to get cocky. */
     public static void giveStarterKit(ServerPlayer player) {
-        give(player, new ItemStack(Items.STONE_SWORD));
-        wear(player, EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        wear(player, EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
-        wear(player, EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
-        wear(player, EquipmentSlot.LEGS, new ItemStack(Items.LEATHER_LEGGINGS));
-        wear(player, EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
-        give(player, new ItemStack(Items.BREAD, 8));
+        give(player, ItemInfo.annotate(new ItemStack(Items.STONE_SWORD)));
+        wear(player, EquipmentSlot.OFFHAND, ItemInfo.annotate(new ItemStack(Items.SHIELD)));
+        wear(player, EquipmentSlot.HEAD, ItemInfo.annotate(new ItemStack(Items.LEATHER_HELMET)));
+        wear(player, EquipmentSlot.CHEST, ItemInfo.annotate(new ItemStack(Items.LEATHER_CHESTPLATE)));
+        wear(player, EquipmentSlot.LEGS, ItemInfo.annotate(new ItemStack(Items.LEATHER_LEGGINGS)));
+        wear(player, EquipmentSlot.FEET, ItemInfo.annotate(new ItemStack(Items.LEATHER_BOOTS)));
+        give(player, ItemInfo.annotate(new ItemStack(Items.BREAD, 8)));
         give(player, coins(4));
     }
 
@@ -203,7 +208,7 @@ public final class Loot {
     }
 
     private static MerchantOffer offer(int price, ItemStack result) {
-        return new MerchantOffer(new ItemCost(Items.EMERALD, price), result, 9999, 0, 0f);
+        return new MerchantOffer(new ItemCost(Items.EMERALD, price), ItemInfo.annotate(result), 9999, 0, 0f);
     }
 
     /** Stock for the trader in safe rooms. Emeralds are the dungeon's coins. */
@@ -221,6 +226,8 @@ public final class Loot {
         if (floor >= 4) offers.add(offer(64, new ItemStack(Items.TOTEM_OF_UNDYING)));
         if (floor >= 5) offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 64),
                 java.util.Optional.of(new ItemCost(Items.EMERALD, 36)), box(Tier.GOLD), 9999, 0, 0f));
+        if (floor >= 12) offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 64),
+                java.util.Optional.of(new ItemCost(Items.EMERALD, 64)), box(Tier.PLATINUM), 9999, 0, 0f));
         return offers;
     }
 }

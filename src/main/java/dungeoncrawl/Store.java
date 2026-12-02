@@ -11,10 +11,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** Per-world progress that outlives a single run, saved as JSON inside the world folder. */
 public final class Store {
@@ -40,10 +43,37 @@ public final class Store {
         }
     }
 
+    /** A crawler's place in a paused run. */
+    public static final class SavedMember {
+        public String id;
+        public String name;
+        public int lives;
+        public boolean ghost;
+        public int kills;
+        public String race;
+        public String cls;
+        public int raceChanges;
+        public int classChanges;
+        public boolean kitGiven;
+    }
+
+    /** A run that was going when the world closed or everyone logged off, kept so it can carry on later. */
+    public static final class SavedRun {
+        public boolean solo;
+        public String leader;
+        public String leaderName;
+        public int deepest;
+        public List<SavedMember> members = new ArrayList<>();
+    }
+
     private static final class Root {
         int runCounter = 0;
         Map<String, PlayerData> players = new HashMap<>();
+        List<SavedRun> savedRuns = new ArrayList<>();
     }
+
+    /** Supplies the runs to write on every save: paused ones plus a snapshot of each active one. */
+    public static Supplier<List<SavedRun>> runs = List::of;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Root root = new Root();
@@ -60,6 +90,7 @@ public final class Store {
                 if (loaded != null) {
                     root = loaded;
                     if (root.players == null) root.players = new HashMap<>();
+                    if (root.savedRuns == null) root.savedRuns = new ArrayList<>();
                 }
             } catch (Exception e) {
                 DungeonCrawl.LOG.error("Could not read {}; starting with empty progress", file, e);
@@ -70,6 +101,7 @@ public final class Store {
     public static void save() {
         if (file == null) return;
         try {
+            root.savedRuns = new ArrayList<>(runs.get());
             Files.createDirectories(file.getParent());
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(tmp, GSON.toJson(root), StandardCharsets.UTF_8);
@@ -77,6 +109,11 @@ public final class Store {
         } catch (IOException e) {
             DungeonCrawl.LOG.error("Could not save {}", file, e);
         }
+    }
+
+    /** The runs that were saved last time; read once when the world opens. */
+    public static List<SavedRun> savedRuns() {
+        return new ArrayList<>(root.savedRuns);
     }
 
     public static PlayerData get(UUID id) {

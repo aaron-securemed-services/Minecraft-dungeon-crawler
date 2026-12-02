@@ -1,8 +1,9 @@
 # How to Play Dungeon Crawl
 
-You're a crawler in a dungeon ten floors deep. Every floor is a maze of rooms full of monsters,
-and a timer counts down until the floor collapses. Kill the floor's guardian, step onto its
-glowing stairwell before time runs out, and do it ten times. A sarcastic announcer, **the
+You're a crawler in a dungeon eighteen floors deep. Every floor is a maze of rooms full of
+monsters, and a timer counts down until the floor collapses. Kill the floor's guardian, step onto
+its glowing stairwell before time runs out, and keep going down. On floor 3 you choose a **race**
+and a **class**, which change your size, look, strengths and give you a **spell**. A sarcastic announcer, **the
 Overseer**, comments on everything you do.
 
 New to the mod? Do the setup in the [README's Getting started](README.md#getting-started)
@@ -17,7 +18,10 @@ first.
 | `/crawl join` | Join a party crawl that's already going (`/crawl join <leader>` if there are several) |
 | `/crawl leave` | Walk out. You go back to exactly where you were, in your old game mode |
 | `/crawl stop` | End the crawl for everyone in it (whoever started it, or an operator) |
-| `/crawl status` | See every crawl in progress: who's in it, which floor, lives left |
+| `/crawl choose` | On floor 3 and deeper: show the race and class menu |
+| `/crawl race <name>` / `/crawl class <name>` | Pick a race or class by typing instead of clicking |
+| `/crawl spell` | Get your class spell back if you lost or dropped it |
+| `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
 | `/crawl stats` | Your level, kills, deaths, deepest floor and achievements |
 
 ## The goal of each floor
@@ -48,10 +52,22 @@ Bigger floors get more time:
 | 3–4 | The Mossworks | 16 | 25:00 | Mother Skitter (a giant spider) |
 | 5–6 | The Foundry | 25 | 36:15 | Foreman Krull (a giant vindicator) |
 | 7–8 | The Furnace | 36 | 50:00 | The Cinder Baron (a giant wither skeleton) |
-| 9–10 | The Hollow | 36 | 50:00 | The Hollow King (a ravager) |
+| 9–10 | The Frost Vault | 36 | 50:00 | The Pale Warden (a giant stray archer) |
+| 11–12 | The Drowned Archive | 36 | 50:00 | The Head Archivist (a giant evoker that summons vexes) |
+| 13–14 | The Gilded Court | 36 | 50:00 | Duchess Gorehoof (a giant zoglin) |
+| 15–16 | The Echoing Deep | 36 | 50:00 | The Howling Hush (a giant breeze) |
+| 17–18 | The Hollow | 36 | 50:00 | The Hollow King (a ravager) |
 
-Monsters get about 25% more health and 12% more damage with every floor. Guardians get much
-tougher: Grubwick has 100 health on floor 1, and the Hollow King has 460 on floor 10.
+Monsters get about 25% more health and 10% more damage with every floor. Guardians get much
+tougher: Grubwick has 100 health on floor 1, and the Hollow King has 780 on floor 18.
+
+### A long dungeon: save and continue
+
+Eighteen floors take many hours, so a crawl doesn't have to be finished in one sitting. **Close
+the world (or everyone logs off) and the crawl is saved.** The next time one of its crawlers joins
+the world, it carries on from the deepest floor the crawl reached. That floor is rebuilt fresh,
+with a full timer. Lives, race, class and levels are kept; ghosts come back with 1 life.
+`/crawl status` lists saved crawls that are waiting.
 
 ## Reading the screen
 
@@ -113,21 +129,82 @@ Right-click the **Quartermaster** in a start or safe room to trade:
 | Silver Loot Box | 40 | always |
 | Totem of Undying | 64 | floor 4 and deeper |
 | Gold Loot Box | 100 | floor 5 and deeper |
+| Platinum Loot Box | 128 | floor 12 and deeper |
+
+### What else can I do with emeralds?
+
+Emeralds are only for the Quartermaster. You can't craft anything with them, and there's no
+crafting in the dungeon: you can't place blocks there, so there's no crafting table, and the
+dungeon doesn't drop crafting materials. Everything you get comes from fighting, loot boxes,
+treasure chests and the shop. (The emeralds you carry home are normal emeralds, so you can trade
+them with villagers or craft an emerald block in your own world.)
 
 ## Loot boxes
 
 Loot boxes look like coloured shulker boxes with a shimmer. **Hold one and right-click** to open
-it. What's inside goes straight into your inventory.
+it. What's inside goes straight into your inventory, and chat lists each item with a one-line
+explanation of what it does. Every item from a loot box or the shop also has that explanation in
+its tooltip: open your inventory (**E**) and hover over it.
 
 | Box | Where it comes from | What's inside |
 | --- | --- | --- |
-| **Bronze** | Early achievements, level-ups, floor 1–2 treasure | A basic weapon or armour piece, some food or a healing potion, 3–6 emeralds |
-| **Silver** | Achievements, every 5th level, floor 3–5 treasure | Enchanted iron gear, a crossbow or iron armour, a golden apple or strong potion, a splash healing potion, 8–15 emeralds |
-| **Gold** | Achievements, every 10th level, floor 6–8 treasure | Enchanted diamond gear, golden apples or a strength potion, sometimes a Totem of Undying, 20–31 emeralds |
-| **Platinum** | Big achievements, floor 9–10 treasure, winning | Enchanted netherite gear, a mace or a Power V bow, a Totem of Undying, golden apples, 40–63 emeralds |
+| **Bronze** | Early achievements, level-ups, floor 1–3 treasure | A basic weapon or armour piece, some food or a healing potion, 3–6 emeralds |
+| **Silver** | Achievements, every 5th level, floor 4–8 treasure | Enchanted iron gear, a crossbow or iron armour, a golden apple or strong potion, a splash healing potion, 8–15 emeralds |
+| **Gold** | Achievements, every 10th level, floor 9–13 treasure | Enchanted diamond gear, golden apples or a strength potion, sometimes a Totem of Undying, 20–31 emeralds |
+| **Platinum** | Big achievements, floor 14–18 treasure, winning | Enchanted netherite gear, a mace or a Power V bow, a Totem of Undying, golden apples, 40–63 emeralds |
 
 Guardians also drop a loot box for everyone on the floor, one tier better than that floor's
 treasure.
+
+## Race and class (floor 3)
+
+When you reach **floor 3**, a menu appears in chat. **Hover over a name** to read about it and
+**click** to choose. You need both a race and a class before the floor 3 stairs will take you.
+
+- **Changing your mind:** while you're still on floor 3 you can change your race up to **2
+  times** and your class up to **2 times**.
+- **Locked after floor 3:** once you go down to floor 4, your race and class are fixed for the
+  rest of the run. Next run you choose again.
+- **Joining late:** a player who joins the party below floor 3 picks once, then it's locked.
+
+### Races
+
+Your race changes your **size**, gives you a **coloured title** over your head and in the player
+list, a **particle trail**, dyes your leather armour in the race's colour, and changes some stats.
+
+| Race | Size | What it does |
+| --- | --- | --- |
+| **Holdout** | normal | You stay as you are. Plain and dependable, and you earn 15% more XP. |
+| **Stoneborn** | short | +2 hearts, +3 armour, hard to knock back, a little slower. |
+| **Sprite** | tiny | Much faster, jumps higher, never takes fall damage, but 2 fewer hearts. |
+| **Ogrekin** | huge | +5 hearts, +2 damage, longer reach, steps over blocks, slower. |
+| **Emberkin** | normal | Immune to fire and lava, +1 damage, a trail of sparks. |
+| **Shadeling** | a bit small | Sees in the dark and moves faster, but 1 fewer heart. |
+
+### Classes and spells
+
+Your class changes some stats, gives you **starting gear once per run**, and gives you a **spell**.
+The spell is an item in your inventory: **hold it and right-click to cast**. It recharges after
+each use (you'll see the cooldown on the item). If you lose it, type `/crawl spell`.
+
+| Class | What it does | Starting gear | Spell |
+| --- | --- | --- | --- |
+| **Brawler** | +3 damage with anything (fists too), +2 armour | 6 cooked beef | **Ground Slam** (12 s): hurts and throws back every monster within 4 blocks |
+| **Sharpshooter** | A little faster | Power II bow, 64 arrows | **Arrow Volley** (10 s): fires a fan of 5 arrows; needs no arrows |
+| **Bulwark** | +4 hearts, +4 armour, hard to knock back, a little slower | Iron chestplate | **Iron Skin** (30 s): much less damage and 4 extra hearts for 8 seconds; nearby monsters attack you instead of your friends |
+| **Duelist** | Swings 40% faster, moves 12% faster | Sharpness I iron sword | **Blink Dash** (6 s): dash forward; you can't be hurt for a moment |
+| **Hexer** | Clearing a room heals you 3 hearts | 3 splash potions of harming, 3 of healing | **Hex Bolt** (4 s): a bolt of magic hits the first monster you look at and slows it |
+| **Scavenger** | Double emeralds from cleared rooms and guardians | 16 emeralds | **Smoke Bomb** (25 s): invisible and fast for 6 seconds; nearby monsters lose track of you |
+
+Spells get stronger the deeper you are. They only work inside the dungeon.
+
+### Will I look different?
+
+Yes, within what Minecraft allows without new artwork: your **size** changes (Sprites are tiny,
+Ogrekin are huge), your **title** shows your race and class in colour above your head and in the
+player list (Tab), you leave a **particle trail**, and your **leather armour** is dyed your race's
+colour. Your skin itself stays the same. When you leave the dungeon, all of this goes back to
+normal.
 
 ## Crawler levels
 
@@ -154,7 +231,7 @@ Each achievement is earned once per player and pays out a loot box. `/crawl stat
 you have; the rest show as `???`.
 
 <details>
-<summary>Show all 18 achievements (spoilers)</summary>
+<summary>Show all 22 achievements (spoilers)</summary>
 
 | Achievement | How to earn it | Reward |
 | --- | --- | --- |
@@ -173,9 +250,13 @@ you have; the rest show as `???`.
 | Cutting It Close | Take the stairs with under a minute left | Gold |
 | Carrying The Team | Take the stairs as the only party member still alive | Gold |
 | Getting Somewhere | Reach floor 3 | Silver |
+| New Me, Who Dis | Pick a race and a class | Silver |
+| Second Thoughts | Change your race or class | Bronze |
+| Abracadabra | Cast your first spell | Bronze |
 | No Way But Down | Reach floor 5 | Gold |
-| Deep End | Reach floor 8 | Platinum |
-| Dungeon Champion | Clear floor 10 | Platinum |
+| Deep End | Reach floor 9 | Platinum |
+| Unlucky Thirteen | Reach floor 13 | Platinum |
+| Dungeon Champion | Clear floor 18 | Platinum |
 
 </details>
 
@@ -221,15 +302,17 @@ These need **Allow Commands** turned on for the world.
   they hit less hard.
 - **Get a loot box to try out:** `/crawl box silver` (or `bronze`, `gold`, `platinum`).
 - **Skip to the next floor:** `/crawl skip`, to see the deeper themes without fighting through.
+  It still needs a race and class from floor 3 on.
 
 ## Good to know
 
-- Inside the dungeon you're in **Adventure mode**: you can't break or place blocks.
+- Inside the dungeon you're in **Adventure mode**: you can't break or place blocks, so there's no
+  building or crafting down there.
 - You go in with your normal inventory plus a starter kit: a stone sword, a shield, a set of
   leather armour, 8 bread and 4 emeralds. The shield and armour go straight onto you if those
   slots are empty. For a fair run, use a fresh world or empty your pockets first.
 - The dungeon is in its own dimension; your normal world is untouched.
 - Party members can't hurt each other.
 - More players means more monsters per room and tougher guardians.
-- A crawl doesn't survive closing the world. Anyone still inside is sent home the next time they
-  join.
+- Closing the world saves the crawl. When a crawler joins again, it continues on a fresh copy of
+  the deepest floor reached.

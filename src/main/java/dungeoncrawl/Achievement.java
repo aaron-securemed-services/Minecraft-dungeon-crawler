@@ -22,8 +22,12 @@ public enum Achievement {
     CLOSE_CALL("Cutting It Close", "Under a minute left on the clock. My finger was on the button.", Loot.Tier.GOLD),
     LAST_STANDING("Carrying The Team", "You took the stairs as the only one still breathing. Your friends owe you.", Loot.Tier.GOLD),
     DEEPER("Getting Somewhere", "You reached floor 3. The easy part is behind you. There was an easy part.", Loot.Tier.SILVER),
-    MUCH_DEEPER("No Way But Down", "You reached floor 5. Halfway. The second half is where we keep the good monsters.", Loot.Tier.GOLD),
-    ABYSS("Deep End", "You reached floor 8. I honestly did not budget for crawlers getting this far.", Loot.Tier.PLATINUM),
+    MUCH_DEEPER("No Way But Down", "You reached floor 5. The monsters down here have started taking you personally.", Loot.Tier.GOLD),
+    ABYSS("Deep End", "You reached floor 9. Halfway. I honestly did not budget for crawlers getting this far.", Loot.Tier.PLATINUM),
+    THIRTEEN("Unlucky Thirteen", "Floor 13. Most crawlers never see this number. Most crawlers are dead.", Loot.Tier.PLATINUM),
+    NEW_ME("New Me, Who Dis", "You picked a race and a class. Your old self has been archived and will not be missed.", Loot.Tier.SILVER),
+    SECOND_THOUGHTS("Second Thoughts", "You changed your mind about who you are. Healthy. Indecisive, but healthy.", Loot.Tier.BRONZE),
+    FIRST_SPELL("Abracadabra", "You cast your first spell. Please aim it at the monsters.", Loot.Tier.BRONZE),
     CHAMPION("Dungeon Champion", "You cleared the final floor. I am not crying. I do not have the hardware.", Loot.Tier.PLATINUM);
 
     public final String title;

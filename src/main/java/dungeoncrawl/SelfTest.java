@@ -8,6 +8,8 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -72,6 +74,10 @@ final class SelfTest {
         return profile.id();
     }
 
+    private static Run.Member member() {
+        return run().members.get(id);
+    }
+
     private static Run run() {
         return DungeonCrawl.runOf(id);
     }
@@ -121,6 +127,32 @@ final class SelfTest {
             check(f != null && f.number == n, "on floor " + n + " layout " + (f == null ? "?" : f.describe()));
             check(f.roomAt(p().blockPosition()) == f.start, "standing in start room");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
+            if (n == 3) {
+                // Race picks: one first pick, two changes, then a refusal.
+                cmd("crawl race ogrekin");
+                check(member().race == Persona.Race.OGREKIN, "picked a race on floor 3");
+                check(Math.abs(p().getAttributeValue(Attributes.SCALE) - 1.45) < 0.01, "ogrekin is big: scale " + p().getAttributeValue(Attributes.SCALE));
+                check(server.getScoreboard().getPlayersTeam("Tester") != null, "title team set");
+                cmd("crawl race sprite");
+                cmd("crawl race stoneborn");
+                cmd("crawl race holdout");
+                check(member().race == Persona.Race.STONEBORN && member().raceChanges == 2, "two race changes allowed, third refused");
+                check(Math.abs(p().getAttributeValue(Attributes.SCALE) - 0.8) < 0.01, "stoneborn is small");
+                check(member().cls == null, "class not picked yet");
+            }
+            if (n == 4) {
+                cmd("crawl race sprite");
+                check(member().race == Persona.Race.STONEBORN, "race locked after floor 3");
+                boolean hasSpell = false;
+                for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
+                    if (Persona.spellOf(p().getInventory().getItem(i)) == Persona.Spell.IRON_SKIN) hasSpell = true;
+                }
+                check(hasSpell, "bulwark has the Iron Skin spell item");
+                check(Persona.cast(p(), Persona.Spell.IRON_SKIN, 4), "spell cast");
+                check(p().hasEffect(MobEffects.RESISTANCE), "iron skin gives resistance");
+                check(!Persona.cast(p(), Persona.Spell.IRON_SKIN, 4), "spell on cooldown");
+                check(p().getMaxHealth() >= 20 + 4 + 8, "race and class health bonuses: " + p().getMaxHealth());
+            }
             if (n == 2) {
                 // Death and respawn.
                 p().hurtServer(f.level, p().damageSources().genericKill(), Float.MAX_VALUE);
@@ -194,6 +226,21 @@ final class SelfTest {
             }
             tp(f.bossRoom.center());
         });
+        if (n == 3) {
+            // The stairs refuse a crawler without a class.
+            step(8, () -> {
+                check(run().members.get(id).floor == 3, "stairs refuse without a class");
+                cmd("crawl class hexer");
+                check(member().cls == Persona.CrawlerClass.HEXER, "picked hexer");
+                cmd("crawl class duelist");
+                cmd("crawl class bulwark");
+                cmd("crawl class brawler");
+                check(member().cls == Persona.CrawlerClass.BULWARK && member().classChanges == 2, "two class changes, third refused");
+                check(member().kitGiven, "class kit given once");
+                tp(f.bossRoom.center().offset(4, 0, 4));
+            });
+            step(3, () -> tp(f.bossRoom.center()));
+        }
         step(8, () -> {
             if (n >= Run.FINAL_FLOOR) {
                 check(run() == null, "run ended in victory");
@@ -201,6 +248,9 @@ final class SelfTest {
                 check(p().gameMode() == GameType.SURVIVAL, "gamemode restored");
                 check(!Store.get(id).inDungeon, "inDungeon cleared");
                 check(Store.get(id).wins == 1, "win recorded; level=" + Store.get(id).level + " ach=" + Store.get(id).achievements.size());
+                check(Math.abs(p().getAttributeValue(Attributes.SCALE) - 1.0) < 0.01, "size back to normal at home");
+                check(server.getScoreboard().getPlayersTeam("Tester") == null, "title removed at home");
+                check(p().getMaxHealth() == 20, "health back to normal at home: " + p().getMaxHealth());
                 wipeTest();
             } else {
                 check(run() != null && run().members.get(id).floor == n + 1, "descended to floor " + (n + 1));
@@ -210,11 +260,28 @@ final class SelfTest {
     }
 
     private static void wipeTest() {
-        // Solo run, wiped out by a collapse.
+        // Solo run: pause it, save it, load it back, resume it, then get wiped out by a collapse.
         step(5, () -> cmd("crawl solo"));
         step(5, () -> {
             check(run() != null && run().solo, "solo run started");
             check(run().members.get(id).lives == Run.SOLO_LIVES, "solo crawler has " + Run.SOLO_LIVES + " lives");
+            run().skipFloor(p());
+        });
+        step(5, () -> {
+            check(run().deepest == 2, "skipped to floor 2");
+            DungeonCrawl.pause(run());
+            check(run() == null && DungeonCrawl.paused().size() == 1, "run paused");
+            Store.save();
+            DungeonCrawl.paused().clear();
+            Store.load(server);
+            DungeonCrawl.loadPaused();
+            check(DungeonCrawl.paused().size() == 1, "paused run survives save and load");
+            DungeonCrawl.onJoin(p());
+        });
+        step(5, () -> {
+            check(run() != null && run().deepest == 2 && DungeonCrawl.paused().isEmpty(), "run resumed on floor 2");
+            check(floor() != null && floor().roomAt(p().blockPosition()) == floor().start, "resumed at the floor start");
+            check(run().members.get(id).lives == Run.SOLO_LIVES, "lives kept");
             floor().ticksLeft = 30;
         });
         step(60, () -> {

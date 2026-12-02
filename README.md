@@ -4,15 +4,21 @@ A Minecraft: Java Edition mod (Fabric, Minecraft 26.3) that turns your world int
 timed, multi-floor dungeon crawl, in the spirit of "contestants dropped into a deadly game-show
 dungeon" stories. All names, text and characters in the mod are original.
 
-Play it alone or with friends: you are dropped into a dungeon ten floors deep. Every floor is a freshly
+Play it alone or with friends: you are dropped into a dungeon eighteen floors deep. Every floor is a freshly
 generated maze of rooms full of monsters, with a countdown running. Find the floor guardian, kill
 it, and get down the stairwell before the floor collapses, while a smug announcer called the
 Overseer comments on your performance.
 
 ## What's in it
 
-- **10 floors, 5 themes** (The Cellars, The Mossworks, The Foundry, The Furnace, The Hollow).
-  Floors get bigger (9 rooms up to 36) and monsters get tougher as you go down.
+- **18 floors, 9 themes** (The Cellars, The Mossworks, The Foundry, The Furnace, The Frost Vault,
+  The Drowned Archive, The Gilded Court, The Echoing Deep, The Hollow). Floors get bigger (9 rooms
+  up to 36) and monsters get tougher as you go down.
+- **Race and class on floor 3**: six races that change your size, title, particle trail and
+  stats, and six classes with starting gear and a spell each. Change your mind up to twice on
+  floor 3; after that it's locked for the run.
+- **Save and continue**: closing the world saves the crawl, and it continues from the deepest
+  floor the next time one of its crawlers joins.
 - **Collapse timer** on every floor, shown as a bar at the top of the screen. Anyone still on the
   floor when it hits zero is eliminated.
 - **Floor guardians**: a named boss sits on the stairwell of every floor.
@@ -24,7 +30,7 @@ Overseer comments on your performance.
 - **Both at once**: every run gets its own private dungeon, so on a shared server one player can
   crawl solo while others crawl as a party, or several solo crawlers can race each other.
 - **Loot boxes** (Bronze, Silver, Gold, Platinum): right-click to open. Earned from achievements,
-  level-ups, treasure rooms and guardians.
+  level-ups, treasure rooms and guardians. Every item explains what it does in its tooltip.
 - **Achievements** with remarks from the Overseer, each paying out a loot box.
 - **Crawler levels**: kills and cleared rooms give XP. Each level adds half a heart of max health
   while you are in the dungeon. Levels, stats and achievements are saved with the world.
@@ -76,7 +82,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.3.0.jar`](downloads/dungeon-crawl-0.3.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.4.0.jar`](downloads/dungeon-crawl-0.4.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -134,7 +140,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.3.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.4.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
@@ -222,7 +228,10 @@ the full player guide.
 | `/crawl join [player]` | Joins a party run that is already going; name its leader if there is more than one |
 | `/crawl leave` | Leaves your run and returns you to where you were |
 | `/crawl stop` | Ends your run for everyone in it (the player who started it, or an operator) |
-| `/crawl status` | Shows every run in progress with its players, floors and lives |
+| `/crawl choose` | On floor 3 and deeper: shows the race and class menu |
+| `/crawl race <name>` / `/crawl class <name>` | Picks a race or class by name |
+| `/crawl spell` | Gives you your class spell again if you lost it |
+| `/crawl status` | Shows every run in progress (and saved runs waiting to continue) |
 | `/crawl stats` | Shows your level, stats and achievements |
 | `/crawl box <tier>` | Operators only: gives a loot box |
 | `/crawl skip` | Operators only: jumps to the next floor |
@@ -236,8 +245,8 @@ Good to know:
 - When you die you drop your items as usual (unless the `keep_inventory` game rule is on) and
   respawn at the start of your floor.
 - The dungeon lives in its own dimension, so your overworld is untouched.
-- A run does not survive a server or world restart; anyone left inside is sent home when they
-  next join.
+- Closing the world, or everyone logging off, saves the run. It continues on a fresh copy of its
+  deepest floor when one of its crawlers joins again.
 
 ## Building from source
 
@@ -252,6 +261,6 @@ run the build again with `--max-workers=1`.
 
 There is an automated playthrough for development: accept the Minecraft EULA in `run/eula.txt`,
 then start a test server with the environment variable `DUNGEONCRAWL_SELFTEST=1`
-(`DUNGEONCRAWL_SELFTEST=1 ./gradlew runServer --args=nogui`). A fake player clears all ten floors,
+(`DUNGEONCRAWL_SELFTEST=1 ./gradlew runServer --args=nogui`). A fake player clears all eighteen floors,
 then solo and party scenarios are run with a second fake player, and the log ends with
 `SELFTEST RESULT PASS` or `FAIL`.

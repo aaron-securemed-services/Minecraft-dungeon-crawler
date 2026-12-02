@@ -557,7 +557,8 @@ public final class Floor {
         mob.addTag(MOB_TAG);
 
         double healthScale = 1.0 + 0.25 * (number - 1);
-        double damageScale = 1.0 + 0.12 * (number - 1);
+        // Damage grows a little more gently than health, so the deepest floors stay survivable.
+        double damageScale = 1.0 + 0.10 * (number - 1);
         AttributeInstance health = mob.getAttribute(Attributes.MAX_HEALTH);
         AttributeInstance damage = mob.getAttribute(Attributes.ATTACK_DAMAGE);
         if (isBoss) {
@@ -622,7 +623,7 @@ public final class Floor {
         room.cleared = true;
         List<ServerPlayer> alive = run.playersOnFloor(number, true);
         for (ServerPlayer p : alive) {
-            Loot.give(p, Loot.coins(2 + number / 2));
+            run.roomReward(p, 2 + number / 2);
             run.addXp(p, 8 * number);
             Store.get(p.getUUID()).roomsCleared++;
             Achievement.grant(p, Achievement.ROOM_SERVICE);

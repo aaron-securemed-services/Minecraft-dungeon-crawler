@@ -26,7 +26,8 @@ import java.util.UUID;
 
 /** One trip into the dungeon by one party, from the first floor to victory or a full wipe. */
 public final class Run {
-    public static final int FINAL_FLOOR = 10;
+    /** The dungeon is eighteen floors deep. */
+    public static final int FINAL_FLOOR = 18;
     /** Lives in a party run, where friends can carry a ghost to the next floor. */
     public static final int PARTY_LIVES = 3;
     /** Solo crawlers get more lives, because nobody can revive them. */
@@ -40,10 +41,24 @@ public final class Run {
         boolean ghost;
         int floor = 1;
         int kills;
+        Persona.Race race;
+        Persona.CrawlerClass cls;
+        int raceChanges;
+        int classChanges;
+        boolean kitGiven;
+        int lastNag = -1000;
 
         Member(ServerPlayer player) {
-            this.id = player.getUUID();
-            this.name = player.getScoreboardName();
+            this(player.getUUID(), player.getScoreboardName());
+        }
+
+        Member(UUID id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        boolean picked() {
+            return race != null && cls != null;
         }
     }
 
@@ -70,6 +85,60 @@ public final class Run {
         this.leaderName = leader.getScoreboardName();
         this.solo = solo;
         this.maxLives = solo ? SOLO_LIVES : PARTY_LIVES;
+    }
+
+    /** Brings a paused run back. It continues on a fresh copy of its deepest floor, in a new part of the dungeon. */
+    public Run(MinecraftServer server, ServerLevel level, Store.SavedRun saved) {
+        this.server = server;
+        this.level = level;
+        this.index = Store.nextRunIndex();
+        this.leader = UUID.fromString(saved.leader);
+        this.leaderName = saved.leaderName;
+        this.solo = saved.solo;
+        this.maxLives = solo ? SOLO_LIVES : PARTY_LIVES;
+        this.deepest = Math.max(1, saved.deepest);
+        for (Store.SavedMember sm : saved.members) {
+            Member m = new Member(UUID.fromString(sm.id), sm.name);
+            m.lives = Math.max(1, sm.lives);
+            m.ghost = false;
+            m.kills = sm.kills;
+            m.floor = deepest;
+            m.race = sm.race == null ? null : Persona.race(sm.race);
+            m.cls = sm.cls == null ? null : Persona.crawlerClass(sm.cls);
+            m.raceChanges = sm.raceChanges;
+            m.classChanges = sm.classChanges;
+            m.kitGiven = sm.kitGiven;
+            members.put(m.id, m);
+        }
+    }
+
+    public Store.SavedRun snapshot() {
+        Store.SavedRun s = new Store.SavedRun();
+        s.solo = solo;
+        s.leader = leader.toString();
+        s.leaderName = leaderName;
+        s.deepest = Math.max(1, deepest);
+        for (Member m : members.values()) {
+            Store.SavedMember sm = new Store.SavedMember();
+            sm.id = m.id.toString();
+            sm.name = m.name;
+            sm.lives = m.lives;
+            sm.ghost = m.ghost;
+            sm.kills = m.kills;
+            sm.race = m.race == null ? null : m.race.name();
+            sm.cls = m.cls == null ? null : m.cls.name();
+            sm.raceChanges = m.raceChanges;
+            sm.classChanges = m.classChanges;
+            sm.kitGiven = m.kitGiven;
+            s.members.add(sm);
+        }
+        return s;
+    }
+
+    /** Puts the level bonus, race and class on a living crawler. */
+    void dress(ServerPlayer player, Member m) {
+        applyLevelBonus(player);
+        Persona.apply(player, m.race, m.cls);
     }
 
     // ---------------------------------------------------------------- who is where
@@ -183,13 +252,22 @@ public final class Run {
         player.setRemainingFireTicks(0);
         Announcer.title(player, Component.literal("Floor " + floor.number).withColor(floor.theme.color),
                 Component.literal(floor.theme.title).withStyle(ChatFormatting.GRAY));
+        if (floor.number >= Persona.PICK_FLOOR && !m.picked()) {
+            Announcer.say(player, floor.number == Persona.PICK_FLOOR
+                    ? "Welcome to floor 3, where you stop being whatever you were. Pick a race and a class. The stairs won't take you until you do."
+                    : "You still haven't picked a race and class. Do it now; the stairs won't take you until you do.");
+            Persona.showMenu(player, m);
+        } else if (floor.number == Persona.PICK_FLOOR + 1 && m.picked()) {
+            Announcer.info(player, "Your race and class are now locked for the rest of this run.");
+        }
 
         Store.PlayerData data = Store.get(player.getUUID());
         if (!m.ghost && floor.number > data.deepestFloor) data.deepestFloor = floor.number;
         if (!m.ghost) {
             if (floor.number >= 3) Achievement.grant(player, Achievement.DEEPER);
             if (floor.number >= 5) Achievement.grant(player, Achievement.MUCH_DEEPER);
-            if (floor.number >= 8) Achievement.grant(player, Achievement.ABYSS);
+            if (floor.number >= 9) Achievement.grant(player, Achievement.ABYSS);
+            if (floor.number >= 13) Achievement.grant(player, Achievement.THIRTEEN);
         }
     }
 
@@ -206,7 +284,10 @@ public final class Run {
             if (m == null || over) return;
             Floor f = floors.get(m.floor);
             if (player.level() != level || f == null || f.closed) place(player, deepestFloor());
-            if (!m.ghost) applyLevelBonus(player);
+            if (!m.ghost) {
+                if (player.isSpectator()) player.setGameMode(GameType.ADVENTURE);
+                dress(player, m);
+            }
         });
     }
 
@@ -224,7 +305,8 @@ public final class Run {
 
         List<ServerPlayer> online = onlinePlayers();
         if (online.isEmpty()) {
-            end(null);
+            // Everyone logged off. Keep the run so they can carry on when they come back.
+            DungeonCrawl.pause(this);
             return;
         }
 
@@ -238,6 +320,15 @@ public final class Run {
         floors.values().removeIf(f -> f.closed);
 
         if (age % 10 == 0) for (ServerPlayer p : online) hud(p);
+        if (age % 10 == 5) {
+            for (ServerPlayer p : online) {
+                Member m = members.get(p.getUUID());
+                if (m != null && !m.ghost && p.isAlive() && p.level() == level) {
+                    Persona.trail(p, m.race);
+                    if (age % 100 == 5) Persona.refreshEffects(p, m.race);
+                }
+            }
+        }
 
         if (age % 20 == 0) {
             boolean anyAlive = false;
@@ -280,6 +371,14 @@ public final class Run {
     public void descend(ServerPlayer player, Floor from) {
         Member m = members.get(player.getUUID());
         if (m == null || m.ghost) return;
+        if (from.number >= Persona.PICK_FLOOR && !m.picked()) {
+            if (age - m.lastNag > 100) {
+                m.lastNag = age;
+                Announcer.say(player, "The stairs are not taking anyone without a race and a class. Pick both, then step back on.");
+                Persona.showMenu(player, m);
+            }
+            return;
+        }
 
         if (from.ticksLeft > from.totalTicks / 2) Achievement.grant(player, Achievement.SPEED_DEMON);
         if (from.ticksLeft < 60 * 20) Achievement.grant(player, Achievement.CLOSE_CALL);
@@ -301,6 +400,77 @@ public final class Run {
         }
     }
 
+    /** Emeralds for clearing a room, plus class perks. */
+    void roomReward(ServerPlayer player, int coins) {
+        Member m = members.get(player.getUUID());
+        Persona.CrawlerClass cls = m == null ? null : m.cls;
+        Loot.give(player, Loot.coins(cls == Persona.CrawlerClass.SCAVENGER ? coins * 2 : coins));
+        if (cls == Persona.CrawlerClass.HEXER) player.heal(6f);
+    }
+
+    // ---------------------------------------------------------------- race and class
+
+    /** Returns null on success, or the reason it was refused. */
+    public String pickRace(ServerPlayer player, Persona.Race race) {
+        Member m = members.get(player.getUUID());
+        if (m == null) return "You are not in a crawl.";
+        if (m.floor < Persona.PICK_FLOOR) return "Races are chosen on floor " + Persona.PICK_FLOOR + ". Keep going.";
+        if (m.race == race) return "You are already " + article(race.title) + ".";
+        boolean change = m.race != null;
+        if (change) {
+            if (m.floor != Persona.PICK_FLOOR) return "Your race is locked for this run. You can only change it on floor " + Persona.PICK_FLOOR + ".";
+            if (m.raceChanges >= Persona.MAX_CHANGES) return "You have used both race changes. You are " + article(m.race.title) + " for this run.";
+            m.raceChanges++;
+        }
+        m.race = race;
+        afterPick(player, m, change, race.title, race.description, "race", Persona.MAX_CHANGES - m.raceChanges);
+        return null;
+    }
+
+    public String pickClass(ServerPlayer player, Persona.CrawlerClass cls) {
+        Member m = members.get(player.getUUID());
+        if (m == null) return "You are not in a crawl.";
+        if (m.floor < Persona.PICK_FLOOR) return "Classes are chosen on floor " + Persona.PICK_FLOOR + ". Keep going.";
+        if (m.cls == cls) return "You are already " + article(cls.title) + ".";
+        boolean change = m.cls != null;
+        if (change) {
+            if (m.floor != Persona.PICK_FLOOR) return "Your class is locked for this run. You can only change it on floor " + Persona.PICK_FLOOR + ".";
+            if (m.classChanges >= Persona.MAX_CHANGES) return "You have used both class changes. You are " + article(m.cls.title) + " for this run.";
+            m.classChanges++;
+        }
+        m.cls = cls;
+        if (!m.kitGiven) {
+            m.kitGiven = true;
+            Persona.giveKit(player, cls);
+            Announcer.info(player, "Your " + cls.title + " starting gear is in your inventory.");
+        }
+        Persona.giveSpell(player, cls.spell);
+        Announcer.info(player, "New spell: " + cls.spell.title + ". Hold it and right-click to cast. " + cls.spell.description);
+        afterPick(player, m, change, cls.title, cls.description, "class", Persona.MAX_CHANGES - m.classChanges);
+        return null;
+    }
+
+    private void afterPick(ServerPlayer player, Member m, boolean change, String title, String description, String kind, int changesLeft) {
+        if (!m.ghost && player.isAlive()) dress(player, m);
+        Announcer.say(onlinePlayers(), m.name + (change ? " changed their mind and is now " : " is now ") + article(title) + ".");
+        Announcer.info(player, description);
+        if (m.floor == Persona.PICK_FLOOR) {
+            Announcer.info(player, "You can change your " + kind + " " + changesLeft + " more time" + (changesLeft == 1 ? "" : "s") + " while you're on this floor.");
+        }
+        Announcer.sound(player, SoundEvents.PLAYER_LEVELUP, 1.4f);
+        if (change) Achievement.grant(player, Achievement.SECOND_THOUGHTS);
+        if (m.picked()) {
+            Achievement.grant(player, Achievement.NEW_ME);
+            if (!change) Announcer.info(player, "Race and class chosen. The stairs will take you now.");
+        } else {
+            Announcer.info(player, "Now pick your " + (m.race == null ? "race" : "class") + ". Type /crawl choose to see the menu again.");
+        }
+    }
+
+    private static String article(String word) {
+        return ("AEIOU".indexOf(Character.toUpperCase(word.charAt(0))) >= 0 ? "an " : "a ") + word;
+    }
+
     public void skipFloor(ServerPlayer player) {
         Member m = members.get(player.getUUID());
         Floor f = m == null ? null : floors.get(m.floor);
@@ -318,7 +488,7 @@ public final class Run {
                 revivedAny = true;
                 if (p != null && p.isAlive()) {
                     p.setGameMode(GameType.ADVENTURE);
-                    applyLevelBonus(p);
+                    dress(p, m);
                     p.setHealth(p.getMaxHealth());
                     nextTick.add(() -> {
                         if (over || !members.containsKey(p.getUUID())) return;
@@ -336,6 +506,8 @@ public final class Run {
     }
 
     public void addXp(ServerPlayer player, int amount) {
+        Member member = members.get(player.getUUID());
+        if (member != null && member.race == Persona.Race.HOLDOUT) amount = (int) Math.round(amount * 1.15);
         Store.PlayerData data = Store.get(player.getUUID());
         data.xp += amount;
         while (data.xp >= data.xpForNextLevel()) {
@@ -395,6 +567,11 @@ public final class Run {
                 Achievement.grant(p, Achievement.BOSS_BASHER);
                 Loot.give(p, Loot.box(Loot.Tier.forFloor(floor.number + 2)));
                 Announcer.info(p, "The guardian dropped a loot box for you.");
+                Member pm = members.get(p.getUUID());
+                if (pm != null && pm.cls == Persona.CrawlerClass.SCAVENGER) {
+                    Loot.give(p, Loot.coins(10 + 5 * floor.number));
+                    Announcer.info(p, "Scavenger: you pocket a second share of the guardian's emeralds.");
+                }
             }
         }
     }
@@ -425,7 +602,7 @@ public final class Run {
                 player.setGameMode(GameType.SPECTATOR);
             } else {
                 player.setGameMode(GameType.ADVENTURE);
-                applyLevelBonus(player);
+                dress(player, m);
                 player.setHealth(player.getMaxHealth());
             }
             place(player, f);
@@ -463,6 +640,14 @@ public final class Run {
     }
 
     /** Stops the run and sends everyone back where they came from. */
+    /** Stops the run without sending anyone home, so it can be resumed from a snapshot later. */
+    void shutDown() {
+        if (over) return;
+        over = true;
+        for (Floor f : floors.values()) f.close();
+        floors.clear();
+    }
+
     public void end(String result) {
         if (over) return;
         over = true;
@@ -489,6 +674,7 @@ public final class Run {
         if (!data.inDungeon) return;
         if (!player.isAlive()) return;
         removeLevelBonus(player);
+        Persona.remove(player);
         GameType mode = GameType.byName(data.returnGameMode == null ? "" : data.returnGameMode, GameType.SURVIVAL);
         player.setGameMode(mode);
         MinecraftServer server = player.level().getServer();
