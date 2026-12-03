@@ -18,6 +18,8 @@ Overseer comments on your performance.
   floors' safe rooms have a checkered diner floor. Floors get huge as you go down (16 rooms
   on floor 1, 144 on floor 18), with hours on the clock for the deep floors, and monsters get
   tougher.
+  See them: [floors 1–9](docs/floors/floors_01-09.jpg), [floors 10–18](docs/floors/floors_10-18.jpg)
+  and [how big they get](docs/floors/floor_sizes_from_above.jpg).
 - **Race and class on floor 3**: six races that change your size, title, particle trail and
   stats, and six classes with starting gear and a spell each. Change your mind up to twice on
   floor 3; after that it's locked for the run.
