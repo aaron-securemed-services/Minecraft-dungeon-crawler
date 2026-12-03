@@ -128,7 +128,9 @@ public final class Persona {
         LANTERN("Lantern", "glowstone_dust", 20, 4, true, "Lights up every monster within 32 blocks so you can see them through walls, and lets you see in the dark."),
         DREAD("Dread", "wither_rose", 12, 7, true, "Monsters within 7 blocks panic: they're pushed away, slowed and weakened."),
         FROST_STORM("Frost Storm", "snowball", 10, 12, true, "An ice storm hits where you look (up to 20 blocks): damages and slows every monster within 4 blocks."),
-        CLOCKWORK_HOUNDS("Clockwork Hounds", "bone", 45, 18, true, "Summons two hounds that fight for you for 45 seconds.");
+        CLOCKWORK_HOUNDS("Clockwork Hounds", "bone", 45, 18, true, "Summons two hounds that fight for you for 45 seconds."),
+        MAGIC_MISSILE("Magic Missile", "end_rod", 2, 4, true, "Fires a beam of pure magic at the monster nearest your crosshair (up to 24 blocks). It never misses."),
+        ARCANE_SHIELD("Arcane Shield", "heart_of_the_sea", 30, 12, true, "A bubble of force surrounds you for 5 seconds (a little longer every spell level): you take no damage at all.");
 
         public final String title;
         final String model;
@@ -406,6 +408,12 @@ public final class Persona {
 
     private static final String TOME_TAG = "dungeoncrawl_tome";
 
+    /** Screenshot tour only: teach a spell and hand over its item. */
+    static void learnForDemo(ServerPlayer player, Spell spell) {
+        Store.get(player.getUUID()).learnedSpells.add(spell.name());
+        Loot.give(player, spellItem(spell));
+    }
+
     public static ItemStack tome(Spell spell) {
         ItemStack stack = new ItemStack(Items.BOOK);
         stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace("enchanted_book"));
@@ -504,7 +512,77 @@ public final class Persona {
     private static final Map<UUID, Long> hounds = new HashMap<>();
     public static final String SUMMON_TAG = "dungeoncrawl_summon";
 
+    // ---------------------------------------------------------------- Arcane Shield
+
+    private static final Map<java.util.UUID, Long> shieldUntil = new HashMap<>();
+
+    /** Seconds of Arcane Shield at a spell level: 5 at level 1, half a second more each level. */
+    public static double shieldSeconds(int spellLevel) {
+        return 5 + 0.5 * (spellLevel - 1);
+    }
+
+    public static boolean shielded(ServerPlayer player) {
+        Long until = shieldUntil.get(player.getUUID());
+        return until != null && player.level().getServer().getTickCount() < until;
+    }
+
+    /** Called when a shielded player would be hurt: the hit is blocked with a flash. */
+    public static void shieldBlocked(ServerPlayer player) {
+        ServerLevel level = (ServerLevel) player.level();
+        level.sendParticles(ParticleTypes.ENCHANTED_HIT, player.getX(), player.getY() + 1, player.getZ(), 8, 0.4, 0.6, 0.4, 0.1);
+        level.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 0.6f, 1.6f);
+    }
+
+    private static void tickShields(net.minecraft.server.MinecraftServer server) {
+        if (shieldUntil.isEmpty()) return;
+        long now = server.getTickCount();
+        shieldUntil.entrySet().removeIf(e -> {
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null || now >= e.getValue()) {
+                if (p != null) {
+                    p.sendSystemMessage(Component.literal("Your Arcane Shield fades.").withStyle(ChatFormatting.AQUA), true);
+                    ((ServerLevel) p.level()).playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 0.8f, 1.2f);
+                }
+                return true;
+            }
+            if (now % 3 == 0) {
+                ServerLevel level = (ServerLevel) p.level();
+                double a = (now % 40) / 40.0 * Math.PI * 2;
+                for (int i = 0; i < 4; i++) {
+                    double ang = a + i * Math.PI / 2;
+                    level.sendParticles(ParticleTypes.END_ROD, p.getX() + Math.cos(ang) * 0.9, p.getY() + 0.2 + (now % 20) / 10.0, p.getZ() + Math.sin(ang) * 0.9, 1, 0, 0, 0, 0);
+                }
+            }
+            return false;
+        });
+    }
+
+    // ---------------------------------------------------------------- Magic Missile
+
+    /** The monster closest to where you're aiming, within range and in plain sight. */
+    public static Mob missileTarget(ServerPlayer player, double range) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        Mob best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Mob m : monstersNear(player, range)) {
+            Vec3 to = m.getBoundingBox().getCenter().subtract(eye);
+            double dist = to.length();
+            if (dist > range || dist < 0.1) continue;
+            double angle = Math.acos(Math.max(-1, Math.min(1, to.normalize().dot(look))));
+            if (angle > Math.toRadians(20)) continue;
+            if (!player.hasLineOfSight(m)) continue;
+            double score = angle * 10 + dist * 0.05;
+            if (score < bestScore) {
+                bestScore = score;
+                best = m;
+            }
+        }
+        return best;
+    }
+
     public static void tick(net.minecraft.server.MinecraftServer server) {
+        tickShields(server);
         if (hounds.isEmpty()) return;
         long now = server.getTickCount();
         ServerLevel level = server.getLevel(DungeonCrawl.DUNGEON);
@@ -670,6 +748,45 @@ public final class Persona {
                     hounds.put(wolf.getUUID(), now + 900);
                 }
                 level.playSound(null, player.blockPosition(), SoundEvents.WOLF_SHAKE, SoundSource.PLAYERS, 1f, 1.4f);
+            }
+            case MAGIC_MISSILE -> {
+                Mob target = missileTarget(player, 24);
+                Vec3 from = player.getEyePosition().add(player.getLookAngle().scale(0.6)).add(0, -0.2, 0);
+                Vec3 to;
+                if (target != null) {
+                    to = target.getBoundingBox().getCenter();
+                } else {
+                    to = player.getEyePosition();
+                    Vec3 step = player.getLookAngle().scale(0.5);
+                    for (int i = 0; i < 48; i++) {
+                        Vec3 n = to.add(step);
+                        if (!level.getBlockState(net.minecraft.core.BlockPos.containing(n)).isAir()) break;
+                        to = n;
+                    }
+                }
+                Vec3 line = to.subtract(from);
+                int points = Math.max(2, (int) (line.length() * 4));
+                for (int i = 0; i <= points; i++) {
+                    Vec3 p = from.add(line.scale(i / (double) points));
+                    level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                    if (i % 2 == 0) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0);
+                }
+                if (target != null) {
+                    target.hurtServer(level, player.damageSources().indirectMagic(player, player), power * 1.2f);
+                    level.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 20, 0.2, 0.3, 0.2, 0.12);
+                    level.sendParticles(ParticleTypes.ENCHANTED_HIT, to.x, to.y, to.z, 15, 0.3, 0.4, 0.3, 0.15);
+                } else {
+                    player.sendSystemMessage(Component.literal("No monster in sight. The missile fizzles into the wall.").withStyle(ChatFormatting.GRAY), true);
+                }
+                level.playSound(null, player.blockPosition(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 0.9f, 1.8f);
+            }
+            case ARCANE_SHIELD -> {
+                double secs = shieldSeconds(spellLevel(d, spell));
+                shieldUntil.put(player.getUUID(), now + Math.round(secs * 20));
+                player.sendSystemMessage(Component.literal("Arcane Shield: no damage for " + (secs % 1 == 0 ? (int) secs + "" : secs + "") + " seconds.")
+                        .withStyle(ChatFormatting.AQUA), true);
+                level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1, player.getZ(), 40, 0.7, 0.9, 0.7, 0.05);
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8f, 1.6f);
             }
         }
         member.mana -= cost;

@@ -126,6 +126,16 @@ public class DungeonCrawl implements ModInitializer {
             Companions.clear();
             Monsters.load();
             loadPaused();
+            // Developer-only: write the player cheat sheet from the mod's data, then stop.
+            if ("1".equals(System.getenv("DUNGEONCRAWL_CHEATSHEET"))) {
+                try {
+                    CheatSheet.write(server);
+                } catch (Exception e) {
+                    LOG.error("CHEATSHEET failed", e);
+                }
+                server.halt(false);
+                return;
+            }
             if (server.getLevel(DUNGEON) == null) {
                 LOG.error("The dungeon dimension did not load. /crawl start will not work in this world.");
             }
@@ -162,6 +172,11 @@ public class DungeonCrawl implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (entity instanceof WanderingTrader && entity.entityTags().contains(Floor.MOB_TAG)) return false;
             if (!(entity instanceof ServerPlayer victim)) return true;
+            // Arcane Shield blocks everything except falling out of the world and /kill.
+            if (Persona.shielded(victim) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                Persona.shieldBlocked(victim);
+                return false;
+            }
             if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return true;
             Run r = runOf(victim.getUUID());
             return r == null || !r.isMember(attacker.getUUID());

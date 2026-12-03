@@ -316,11 +316,14 @@ public final class Workshop {
 
     /** Returns null on success, or why not. */
     public static String repair(ServerPlayer player) {
+        return repair(player, player.getMainHandItem());
+    }
+
+    public static String repair(ServerPlayer player, ItemStack held) {
         Store.PlayerData d = Store.get(player.getUUID());
         int lv = level(d, Table.ARMORER);
         if (lv <= 0) return "You need an Armorer's Table. The Quartermaster sells one for " + Table.ARMORER.price + " emeralds.";
-        ItemStack held = player.getMainHandItem();
-        if (held.isEmpty() || !held.isDamageableItem()) return "Hold the item you want repaired in your main hand.";
+        if (held.isEmpty() || !held.isDamageableItem()) return "That can't be repaired.";
         if (held.getDamageValue() == 0) return "That's already in perfect shape.";
         int cost = repairCost(lv);
         if (count(player, Items.EMERALD) < cost) return "Repairs cost " + cost + " emeralds at a level " + lv + " table.";
@@ -335,12 +338,15 @@ public final class Workshop {
 
     /** Returns null on success, or why not. */
     public static String reinforce(ServerPlayer player) {
+        return reinforce(player, player.getMainHandItem());
+    }
+
+    public static String reinforce(ServerPlayer player, ItemStack held) {
         Store.PlayerData d = Store.get(player.getUUID());
         int lv = level(d, Table.ARMORER);
         if (lv <= 0) return "You need an Armorer's Table. The Quartermaster sells one for " + Table.ARMORER.price + " emeralds.";
-        ItemStack held = player.getMainHandItem();
         ResourceKey<Enchantment> key = held.isEmpty() ? null : reinforcement(held);
-        if (key == null) return "Hold armour, a weapon or a shield in your main hand.";
+        if (key == null) return "Only armour, weapons and shields can be reinforced.";
         Holder<Enchantment> holder = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
         int now = EnchantmentHelper.getItemEnchantmentLevel(holder, held);
         int next = now + 1;
@@ -358,60 +364,87 @@ public final class Workshop {
         return null;
     }
 
-    // ---------------------------------------------------------------- menus
+    // ---------------------------------------------------------------- windows
 
-    private static MutableComponent button(String label, boolean ok, String command, String hover) {
-        return Component.literal(label).withStyle(st -> st.withColor(ok ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY).withBold(true)
-                .withClickEvent(new ClickEvent.RunCommand(command))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
+    private static String recipeText(Recipe r) {
+        return r.effect;
     }
 
+    /** Opens the table's window: one icon per recipe (or, for the Armorer, one per piece of your gear). */
     public static void showMenu(ServerPlayer player, Table t) {
         Store.PlayerData d = Store.get(player.getUUID());
-        int lv = level(d, t);
-        if (lv <= 0) {
+        if (level(d, t) <= 0) {
             Announcer.info(player, "This " + t.block().getName().getString().toLowerCase() + " needs a " + t.title + ". The Quartermaster sells one for " + t.price + " emeralds.");
             return;
         }
-        player.sendSystemMessage(Component.literal("═══ " + t.title + " (level " + lv + "/" + MAX_LEVEL + ") ═══").withStyle(t.color, ChatFormatting.BOLD));
         if (t == Table.ARMORER) {
-            ItemStack held = player.getMainHandItem();
-            String what = held.isEmpty() ? "nothing" : held.getHoverName().getString();
-            player.sendSystemMessage(Component.literal("Works on the item in your main hand: " + what).withStyle(ChatFormatting.GRAY));
-            int cost = repairCost(lv);
-            MutableComponent line = button("[Repair] ", true, "/crawl workshop armorer repair", "Fully repairs the item in your hand.\nCost: " + (cost == 0 ? "free" : cost + " emeralds"));
-            line.append(Component.literal("Fix all damage: " + (cost == 0 ? "free" : cost + " emeralds")).withStyle(st -> st.withBold(false).withColor(ChatFormatting.WHITE)));
-            player.sendSystemMessage(line);
-            ResourceKey<Enchantment> key = held.isEmpty() ? null : reinforcement(held);
-            String desc;
-            if (key == null) {
-                desc = "Hold armour, a weapon or a shield";
-            } else {
-                Holder<Enchantment> holder = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
-                int next = EnchantmentHelper.getItemEnchantmentLevel(holder, held) + 1;
-                desc = next > lv ? enchantName(key) + " is maxed for this table level"
-                        : enchantName(key) + " " + next + ": " + reinforceEmeralds(next) + " emeralds, " + reinforceNuggets(next) + " iron nuggets";
-            }
-            MutableComponent line2 = button("[Reinforce] ", key != null, "/crawl workshop armorer reinforce",
-                    "Adds one enchantment level: Protection on armour, Sharpness on blades, Power on bows and so on.\nMax level = table level.");
-            line2.append(Component.literal(desc).withStyle(st -> st.withBold(false).withColor(ChatFormatting.WHITE)));
-            player.sendSystemMessage(line2);
+            TableMenu.open(player, "Armorer's Table (level " + level(d, t) + "): pick your gear", () -> armorerButtons(player));
             return;
         }
-        if (t == Table.SAPPER) {
-            player.sendSystemMessage(Component.literal("Your bombs hit " + Math.round((bombMultiplier(d) - 1) * 100) + "% harder. Click to make a batch.").withStyle(ChatFormatting.GRAY));
-        } else {
-            player.sendSystemMessage(Component.literal("Click to cook. Buffs last longer at higher levels.").withStyle(ChatFormatting.GRAY));
+        String verb = t == Table.KITCHEN ? "cook" : "make";
+        TableMenu.open(player, t.title + " (level " + level(d, t) + "): click to " + verb, () -> {
+            int lv = level(Store.get(player.getUUID()), t);
+            List<TableMenu.Button> buttons = new ArrayList<>();
+            for (Recipe r : RECIPES) {
+                if (r.table != t) continue;
+                String locked = lv < r.minLevel ? "Unlocks at table level " + r.minLevel + " (yours is " + lv + "). Tables level up each floor you clear." : null;
+                ItemStack icon = TableMenu.icon(player, r.result.apply(Math.max(lv, r.minLevel)), r.title, t.color, recipeText(r), r.parts, locked, verb);
+                buttons.add(new TableMenu.Button(icon, p -> make(p, r)));
+            }
+            while (buttons.size() < 8) buttons.add(TableMenu.Button.info(ItemStack.EMPTY));
+            String info = t == Table.SAPPER
+                    ? "Level " + lv + "/" + MAX_LEVEL + ". Batches get bigger as the table levels up, and every bomb you throw hits " + Math.round((bombMultiplier(Store.get(player.getUUID())) - 1) * 100) + "% harder."
+                    : "Level " + lv + "/" + MAX_LEVEL + ". Meals can be eaten even when you're full; buffs last longer as the table levels up.";
+            buttons.add(TableMenu.Button.info(TableMenu.note(Items.BOOK, t.title, info, "Glowing icons are ready: click to " + verb + ".")));
+            return buttons;
+        });
+    }
+
+    private static List<TableMenu.Button> armorerButtons(ServerPlayer player) {
+        int lv = level(Store.get(player.getUUID()), Table.ARMORER);
+        List<TableMenu.Button> buttons = new ArrayList<>();
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize() && buttons.size() < 44; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty() || stack.has(DataComponents.CUSTOM_DATA)) continue;
+            ResourceKey<Enchantment> key = reinforcement(stack);
+            if (key == null && !stack.isDamageableItem()) continue;
+            ItemStack icon = stack.copy();
+            List<Component> lore = new ArrayList<>();
+            if (stack.isDamageableItem()) {
+                int max = stack.getMaxDamage(), left = max - stack.getDamageValue();
+                boolean damaged = stack.getDamageValue() > 0;
+                int cost = repairCost(lv);
+                lore.add(TableMenu.plain("Durability " + left + "/" + max, damaged ? ChatFormatting.YELLOW : ChatFormatting.GREEN));
+                lore.add(TableMenu.plain(damaged ? "Right-click: repair (" + (cost == 0 ? "free" : cost + " emeralds") + ")" : "Right-click: repair (not needed)",
+                        damaged ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY));
+            }
+            if (key != null) {
+                Holder<Enchantment> holder = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+                int next = EnchantmentHelper.getItemEnchantmentLevel(holder, stack) + 1;
+                if (next > lv) {
+                    lore.add(TableMenu.plain("Left-click: reinforce (" + enchantName(key) + " is maxed for a level " + lv + " table)", ChatFormatting.DARK_GRAY));
+                } else {
+                    boolean afford = count(player, Items.EMERALD) >= reinforceEmeralds(next) && count(player, Items.IRON_NUGGET) >= reinforceNuggets(next);
+                    lore.add(TableMenu.plain("Left-click: reinforce to " + enchantName(key) + " " + next, afford ? ChatFormatting.GREEN : ChatFormatting.RED));
+                    lore.add(TableMenu.plain("   costs " + reinforceEmeralds(next) + " emeralds (you have " + count(player, Items.EMERALD) + "), "
+                            + reinforceNuggets(next) + " iron nuggets (you have " + count(player, Items.IRON_NUGGET) + ")", afford ? ChatFormatting.GRAY : ChatFormatting.RED));
+                }
+            }
+            icon.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore));
+            final int slot = i;
+            buttons.add(new TableMenu.Button(icon, (p, mouse) -> {
+                ItemStack target = p.getInventory().getItem(slot);
+                return mouse == 1 ? repair(p, target) : reinforce(p, target);
+            }));
         }
-        for (Recipe r : RECIPES) {
-            if (r.table != t) continue;
-            boolean unlocked = lv >= r.minLevel;
-            boolean ok = unlocked && has(player, r.parts);
-            String hover = r.effect + "\nNeeds: " + partsText(r.parts) + (unlocked ? (ok ? "\nClick to make." : "\nYou're missing some parts.") : "\nUnlocks at table level " + r.minLevel + ".");
-            MutableComponent line = button(ok ? "[Make] " : "[    ] ", ok, "/crawl workshop make " + r.id, hover);
-            line.append(Component.literal(r.title).withStyle(st -> st.withBold(false).withColor(unlocked ? (ok ? ChatFormatting.WHITE : ChatFormatting.GRAY) : ChatFormatting.DARK_GRAY)));
-            line.append(Component.literal(unlocked ? ": " + partsText(r.parts) : " (table level " + r.minLevel + ")").withStyle(st -> st.withBold(false).withColor(ChatFormatting.DARK_GRAY)));
-            player.sendSystemMessage(line);
-        }
+        if (buttons.isEmpty()) buttons.add(TableMenu.Button.info(TableMenu.note(Items.BARRIER, "Nothing to work on",
+                "Carry or wear armour, weapons or a shield and they'll show up here.")));
+        while (buttons.size() % 9 != 8) buttons.add(TableMenu.Button.info(ItemStack.EMPTY));
+        buttons.add(TableMenu.Button.info(TableMenu.note(Items.BOOK, "Armorer's Table (level " + lv + "/" + MAX_LEVEL + ")",
+                "Your armour and weapons are listed here.",
+                "Left-click one to reinforce it: Protection on armour, Sharpness on blades, Power on bows. Up to the table's level.",
+                "Right-click one to repair it.")));
+        return buttons;
     }
 }

@@ -50,15 +50,15 @@ public final class Alchemy {
     }
 
     public static final List<Recipe> RECIPES = List.of(
-            new Recipe("healing", "Healing Potion", parts(Items.ROTTEN_FLESH, 3, Items.GLASS_BOTTLE, 1), potion(Potions.HEALING, false), "Heals 2 hearts instantly"),
-            new Recipe("splash_healing", "Splash Healing", parts(Items.ROTTEN_FLESH, 3, Items.GUNPOWDER, 1, Items.GLASS_BOTTLE, 1), potion(Potions.HEALING, true), "Thrown: heals everyone in the splash"),
-            new Recipe("strong_healing", "Strong Healing", parts(Items.ROTTEN_FLESH, 4, Items.BONE, 2, Items.GLASS_BOTTLE, 1), potion(Potions.STRONG_HEALING, false), "Heals 4 hearts instantly"),
-            new Recipe("regeneration", "Regeneration", parts(Items.SPIDER_EYE, 2, Items.BONE, 1, Items.GLASS_BOTTLE, 1), potion(Potions.REGENERATION, false), "Heals slowly for 45 seconds"),
-            new Recipe("swiftness", "Swiftness", parts(Items.STRING, 3, Items.GLASS_BOTTLE, 1), potion(Potions.SWIFTNESS, false), "Faster movement for 3 minutes"),
-            new Recipe("strength", "Strength", parts(Items.BONE, 4, Items.GLASS_BOTTLE, 1), potion(Potions.STRENGTH, false), "More melee damage for 3 minutes"),
-            new Recipe("night_vision", "Night Vision", parts(Items.SPIDER_EYE, 1, Items.COAL, 1, Items.GLASS_BOTTLE, 1), potion(Potions.NIGHT_VISION, false), "See in the dark for 3 minutes"),
-            new Recipe("fire_resistance", "Fire Resistance", parts(Items.BLAZE_POWDER, 1, Items.COAL, 1, Items.GLASS_BOTTLE, 1), potion(Potions.FIRE_RESISTANCE, false), "Immune to fire for 3 minutes"),
-            new Recipe("mana", "Mana Draught", parts(Items.STRING, 2, Items.SPIDER_EYE, 1, Items.GLASS_BOTTLE, 1), Alchemy::manaDraught, "Refills 15 mana when you drink it"));
+            new Recipe("healing", "Healing Potion", parts(Items.ROTTEN_FLESH, 3), potion(Potions.HEALING, false), "Heals 2 hearts instantly"),
+            new Recipe("splash_healing", "Splash Healing", parts(Items.ROTTEN_FLESH, 3, Items.GUNPOWDER, 1), potion(Potions.HEALING, true), "Thrown: heals everyone in the splash"),
+            new Recipe("strong_healing", "Strong Healing", parts(Items.ROTTEN_FLESH, 4, Items.BONE, 2), potion(Potions.STRONG_HEALING, false), "Heals 4 hearts instantly"),
+            new Recipe("regeneration", "Regeneration", parts(Items.SPIDER_EYE, 2, Items.BONE, 1), potion(Potions.REGENERATION, false), "Heals slowly for 45 seconds"),
+            new Recipe("swiftness", "Swiftness", parts(Items.STRING, 3), potion(Potions.SWIFTNESS, false), "Faster movement for 3 minutes"),
+            new Recipe("strength", "Strength", parts(Items.BONE, 4), potion(Potions.STRENGTH, false), "More melee damage for 3 minutes"),
+            new Recipe("night_vision", "Night Vision", parts(Items.SPIDER_EYE, 1, Items.COAL, 1), potion(Potions.NIGHT_VISION, false), "See in the dark for 3 minutes"),
+            new Recipe("fire_resistance", "Fire Resistance", parts(Items.BLAZE_POWDER, 1, Items.COAL, 1), potion(Potions.FIRE_RESISTANCE, false), "Immune to fire for 3 minutes"),
+            new Recipe("mana", "Mana Draught", parts(Items.STRING, 2, Items.SPIDER_EYE, 1), Alchemy::manaDraught, "Refills 15 mana when you drink it"));
 
     public static Recipe recipe(String id) {
         for (Recipe r : RECIPES) if (r.id.equals(id)) return r;
@@ -178,19 +178,21 @@ public final class Alchemy {
         return String.join(", ", out);
     }
 
-    /** The recipe list in chat: green ones you can brew now, grey ones you're missing parts for. */
+    /** Opens the brewing window: one icon per potion. Hover to see what it needs, click to brew. */
     public static void showMenu(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("═══ Alchemy Table ═══").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-        player.sendSystemMessage(Component.literal("Click to brew. Hover for what it does.").withStyle(ChatFormatting.GRAY));
-        for (Recipe r : RECIPES) {
-            boolean ok = canBrew(player, r);
-            MutableComponent line = Component.literal(ok ? "[Brew] " : "[    ] ").withStyle(st -> st.withColor(ok ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY).withBold(true)
-                    .withClickEvent(new ClickEvent.RunCommand("/crawl brew " + r.id))
-                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(r.effect + "\nNeeds: " + partsText(r) + (ok ? "\nClick to brew." : "\nYou're missing some parts.")))));
-            line.append(Component.literal(r.title).withStyle(st -> st.withBold(false).withColor(ok ? ChatFormatting.WHITE : ChatFormatting.GRAY)));
-            line.append(Component.literal(": " + shortParts(r)).withStyle(st -> st.withBold(false).withColor(ChatFormatting.DARK_GRAY)));
-            player.sendSystemMessage(line);
-        }
+        TableMenu.open(player, "Alchemy Table: click a potion to brew", () -> {
+            List<TableMenu.Button> buttons = new ArrayList<>();
+            for (Recipe r : RECIPES) {
+                ItemStack icon = TableMenu.icon(player, r.result.get(), r.title, ChatFormatting.LIGHT_PURPLE, r.effect, r.parts, null, "brew");
+                buttons.add(new TableMenu.Button(icon, p -> brew(p, r)));
+            }
+            while (buttons.size() < 17) buttons.add(TableMenu.Button.info(ItemStack.EMPTY));
+            buttons.add(TableMenu.Button.info(TableMenu.note(Items.BOOK, "How brewing works",
+                    "Glowing potions are ready: click to brew one. The table supplies the bottles.",
+                    "Parts come from monsters: rotten flesh from zombies, bones from skeletons, spider eyes and string from spiders.",
+                    "You brewed " + Store.get(player.getUUID()).potionsBrewed + " potions so far.")));
+            return buttons;
+        });
     }
 
     /** Returns null on success, or why it couldn't brew. */

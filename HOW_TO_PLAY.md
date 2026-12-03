@@ -208,8 +208,10 @@ trade them with villagers or craft an emerald block in your own world.
 In the books, crawlers buy crafting tables for their personal space, and each table gets better
 as they go deeper. Here you buy them from the Quartermaster. Like the locker, a table **installs
 itself** the moment you buy it (buy one twice and you get your emeralds back). You use it at its
-block in **any start or safe room**: right-click the block, and a menu appears in chat. Click a
-green line to make it.
+block in **any start or safe room**: right-click the block and a **window** opens with one icon per
+recipe. **Hover** over an icon to see what it does and what it needs: each part shows ✔ or ✘ and
+how many you have, plus where to find the parts you're missing. **Glowing icons are ready: click
+one to make it.** Nothing in the window can be taken out, so you can't lose anything by clicking.
 
 Every table starts at **level 1** and goes up **one level every floor you clear**, to level 5.
 Higher levels unlock more recipes and make what the table makes better. Your table levels are in
@@ -237,7 +239,9 @@ Sticks). Packing bombs also trains Explosives Handling.
 
 ### Armorer's Table
 
-Hold the item in your main hand, then right-click the smithing table.
+Right-click the smithing table: the window shows every piece of armour and every weapon you're
+wearing or carrying, with its durability and what reinforcing it would cost. **Left-click** an item
+to reinforce it, **right-click** it to repair it.
 
 - **Repair** fixes all the damage. It costs 3 emeralds at level 1, 2 at level 2, 1 at level 3, and
   is free from level 4.
@@ -263,24 +267,26 @@ Meals can be eaten even when you're full, and the buffs last 25% longer per tabl
 
 Buy an **Alchemy Table** from the Quartermaster (25 emeralds). It sets itself up the moment you buy
 it. Then right-click the **brewing stand** in any start or safe room (or type `/crawl alchemy`
-while standing in one). A list of potions appears in chat: green ones you have the parts for,
-grey ones you don't. Hover over one to see what it does, and click it to brew.
+while standing in one). A window opens with every potion. **Glowing potions are ready: click one
+to brew it.** Hover over any potion to see what it does and what it needs (✔ or ✘ for each part,
+how many you have, and which monsters drop what you're missing). The table supplies the bottles,
+so you only need monster parts.
 
 The parts come from monsters: **rotten flesh** (zombies, husks, drowned), **bones** (skeletons
 and their cousins), **spider eyes and string** (spiders), **blaze powder** (blazes, on The Furnace
-floors), plus **glass bottles** and **gunpowder** (bomb parts and the Quartermaster).
+floors), and **gunpowder** (bomb parts and the Quartermaster).
 
 | Potion | Parts | What it does |
 | --- | --- | --- |
-| Healing Potion | 3 rotten flesh, 1 glass bottle | Heals 2 hearts |
-| Splash Healing | 3 rotten flesh, 1 gunpowder, 1 glass bottle | Thrown: heals everyone in the splash |
-| Strong Healing | 4 rotten flesh, 2 bones, 1 glass bottle | Heals 4 hearts |
-| Regeneration | 2 spider eyes, 1 bone, 1 glass bottle | Heals slowly for 45 seconds |
-| Swiftness | 3 string, 1 glass bottle | Faster movement for 3 minutes |
-| Strength | 4 bones, 1 glass bottle | More melee damage for 3 minutes |
-| Night Vision | 1 spider eye, 1 coal, 1 glass bottle | See in the dark |
-| Fire Resistance | 1 blaze powder, 1 coal, 1 glass bottle | Immune to fire |
-| **Mana Draught** | 2 string, 1 spider eye, 1 glass bottle | Right-click to drink: refills 15 mana at once |
+| Healing Potion | 3 rotten flesh | Heals 2 hearts |
+| Splash Healing | 3 rotten flesh, 1 gunpowder | Thrown: heals everyone in the splash |
+| Strong Healing | 4 rotten flesh, 2 bones | Heals 4 hearts |
+| Regeneration | 2 spider eyes, 1 bone | Heals slowly for 45 seconds |
+| Swiftness | 3 string | Faster movement for 3 minutes |
+| Strength | 4 bones | More melee damage for 3 minutes |
+| Night Vision | 1 spider eye, 1 coal | See in the dark |
+| Fire Resistance | 1 blaze powder, 1 coal | Immune to fire |
+| **Mana Draught** | 2 string, 1 spider eye | Right-click to drink: refills 15 mana at once |
 
 Mana Draughts are also sold by the Quartermaster from floor 2.
 
@@ -330,7 +336,8 @@ Stats are kept between runs.
 
 Spells are skills, not loot: **you never drop them when you die**, and they're back in your
 inventory when you respawn. Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
-which turn up in Silver loot boxes and better. Right-click a tome to learn its spell for good:
+which turn up in Silver loot boxes and better (the Quartermaster also sells the **Magic Missile**
+and **Arcane Shield** tomes). Right-click a tome to learn its spell for good:
 from then on its spell item appears in your inventory whenever you're in the dungeon.
 **You can only learn a spell if its mana cost fits in your max mana**, so a big spell may need
 some Intelligence first.
@@ -347,6 +354,8 @@ their levels.
 | **Dread** | 7 | 12 s | Monsters within 7 blocks panic: pushed away, slowed and weakened |
 | **Frost Storm** | 12 | 10 s | Ice storm where you look: damages and slows every monster within 4 blocks |
 | **Clockwork Hounds** | 18 | 45 s | Two hounds fight for you for 45 seconds (needs Intelligence 7+ to learn) |
+| **Magic Missile** | 4 | 2 s | A beam of magic at the monster nearest your crosshair, up to 24 blocks. It never misses. Tome sold by the Quartermaster (20) |
+| **Arcane Shield** | 12 | 30 s | You take **no damage at all** for 5 seconds, plus half a second per spell level (9.5 s at level 10). Tome sold by the Quartermaster (35) |
 
 Class spells cost mana too: Ground Slam 8, Arrow Volley 6, Iron Skin 10, Blink Dash 4, Hex Bolt 3,
 Smoke Bomb 8.
