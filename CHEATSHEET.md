@@ -1,6 +1,6 @@
 # Dungeon Crawl Cheat Sheet
 
-Everything in the mod on one page: version 0.8.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
+Everything in the mod on one page: version 0.9.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
 
 - [Spells](#spells)
 - [Races](#races)
@@ -299,28 +299,28 @@ Buys your spare gear for emeralds.
 
 ## Floors
 
-Every floor has its own theme and guardian. Kill the guardian, then stand on the glowing stairwell.
+Every floor has its own theme and guardian. Kill the guardian, then stand on the glowing stairwell. Floors grow as you go down; times are at the normal /crawl timer setting.
 
-| Floor | Theme | Guardian | Normal monsters |
-| --- | --- | --- | --- |
-| 1 | The Training Tunnels | Grubwick the Unwashed (Zombie) | Zombie, Spider, Skeleton |
-| 2 | The Lower Tunnels | Old Brinegut (Drowned) | Zombie, Skeleton, Spider, Cave Spider, Drowned |
-| 3 | The Red Sun City | The Ringmaster (Illusioner) | Pillager, Vindicator, Zombie Villager, Witch, Zombie |
-| 4 | The Rail Yards | The Stationmaster (Vindicator) | Husk, Pillager, Skeleton, Zombie, Vindicator |
-| 5 | The Four Quarters | The Castellan of Four (Piglin Brute) | Drowned, Husk, Stray, Bogged, Blaze |
-| 6 | The Overgrown City | The Grand Huntmaster (Pillager) | Pillager, Vindicator, Spider, Bogged |
-| 7 | The Glass Maze | The Glass Witch (Witch) | Witch, Evoker, Zombie, Skeleton, Spider |
-| 8 | The Haunted Replica | The Collector (Evoker) | Stray, Zombie, Skeleton, Husk, Witch |
-| 9 | The War Funnel | The Warlord (Vindicator) | Piglin Brute, Vindicator, Pillager, Wither Skeleton |
-| 10 | The Speedway | The Derby Champion (Ravager) | Pillager, Vindicator, Husk, Ravager |
-| 11 | The Parade Grounds | The Parade Beast (Zoglin) | Witch, Vindicator, Slime, Pillager, Zombie |
-| 12 | The Proving Halls | The Bored God (Blaze) | Evoker, Vindicator, Blaze, Wither Skeleton |
-| 13 | The Drowned Archive | The Head Archivist (Evoker) | Drowned, Vindicator, Witch, Skeleton, Evoker |
-| 14 | The Frost Vault | The Pale Warden (Stray) | Stray, Polar Bear, Zombie Villager, Skeleton, Witch |
-| 15 | The Echoing Deep | The Howling Hush (Breeze) | Wither Skeleton, Breeze, Vindicator, Cave Spider, Stray, Evoker |
-| 16 | The Furnace | The Cinder Baron (Wither Skeleton) | Wither Skeleton, Blaze, Piglin Brute, Magma Cube, Husk |
-| 17 | The Gilded Court | Duchess Gorehoof (Zoglin) | Piglin Brute, Zoglin, Wither Skeleton, Blaze, Vindicator |
-| 18 | The Hollow | The Hollow King (Ravager) | Wither Skeleton, Vindicator, Stray, Breeze, Piglin Brute, Witch |
+| Floor | Theme | Rooms | Time to collapse | Guardian | Normal monsters |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The Training Tunnels | 16 (4×4) | 39 min | Grubwick the Unwashed (Zombie) | Zombie, Spider, Skeleton |
+| 2 | The Lower Tunnels | 16 (4×4) | 39 min | Old Brinegut (Drowned) | Zombie, Skeleton, Spider, Cave Spider, Drowned |
+| 3 | The Red Sun City | 25 (5×5) | 52 min | The Ringmaster (Illusioner) | Pillager, Vindicator, Zombie Villager, Witch, Zombie |
+| 4 | The Rail Yards | 25 (5×5) | 52 min | The Stationmaster (Vindicator) | Husk, Pillager, Skeleton, Zombie, Vindicator |
+| 5 | The Four Quarters | 36 (6×6) | 1 h 9 min | The Castellan of Four (Piglin Brute) | Drowned, Husk, Stray, Bogged, Blaze |
+| 6 | The Overgrown City | 36 (6×6) | 1 h 9 min | The Grand Huntmaster (Pillager) | Pillager, Vindicator, Spider, Bogged |
+| 7 | The Glass Maze | 49 (7×7) | 1 h 28 min | The Glass Witch (Witch) | Witch, Evoker, Zombie, Skeleton, Spider |
+| 8 | The Haunted Replica | 49 (7×7) | 1 h 28 min | The Collector (Evoker) | Stray, Zombie, Skeleton, Husk, Witch |
+| 9 | The War Funnel | 64 (8×8) | 1 h 51 min | The Warlord (Vindicator) | Piglin Brute, Vindicator, Pillager, Wither Skeleton |
+| 10 | The Speedway | 64 (8×8) | 1 h 51 min | The Derby Champion (Ravager) | Pillager, Vindicator, Husk, Ravager |
+| 11 | The Parade Grounds | 81 (9×9) | 2 h 16 min | The Parade Beast (Zoglin) | Witch, Vindicator, Slime, Pillager, Zombie |
+| 12 | The Proving Halls | 81 (9×9) | 2 h 16 min | The Bored God (Blaze) | Evoker, Vindicator, Blaze, Wither Skeleton |
+| 13 | The Drowned Archive | 100 (10×10) | 2 h 45 min | The Head Archivist (Evoker) | Drowned, Vindicator, Witch, Skeleton, Evoker |
+| 14 | The Frost Vault | 100 (10×10) | 2 h 45 min | The Pale Warden (Stray) | Stray, Polar Bear, Zombie Villager, Skeleton, Witch |
+| 15 | The Echoing Deep | 121 (11×11) | 3 h 16 min | The Howling Hush (Breeze) | Wither Skeleton, Breeze, Vindicator, Cave Spider, Stray, Evoker |
+| 16 | The Furnace | 121 (11×11) | 3 h 16 min | The Cinder Baron (Wither Skeleton) | Wither Skeleton, Blaze, Piglin Brute, Magma Cube, Husk |
+| 17 | The Gilded Court | 144 (12×12) | 3 h 51 min | Duchess Gorehoof (Zoglin) | Piglin Brute, Zoglin, Wither Skeleton, Blaze, Vindicator |
+| 18 | The Hollow | 144 (12×12) | 3 h 51 min | The Hollow King (Ravager) | Wither Skeleton, Vindicator, Stray, Breeze, Piglin Brute, Witch |
 
 ## Custom monsters
 
