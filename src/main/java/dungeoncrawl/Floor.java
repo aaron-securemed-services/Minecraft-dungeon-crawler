@@ -113,29 +113,125 @@ public final class Floor {
     final List<UUID> traders = new ArrayList<>();
     private final RandomSource rng;
 
+    /** Tag on every monster and trader this floor object spawned; anything tagged by an older copy is cleared away. */
+    public static final String GEN_PREFIX = "dcgen_";
+    public final String genTag = GEN_PREFIX + Long.toHexString(RandomSource.create().nextLong());
+    final int slot;
+    final long seed;
+
+    /** Rooms per side: 4x4 on floor 1, one more every two floors, up to 12x12 (144 rooms) on floors 17 and 18. */
+    public static int gridFor(int number) {
+        return Math.min(4 + (number - 1) / 2, 12);
+    }
+
+    /**
+     * Seconds before a floor collapses: 15 minutes plus 90 seconds a room, scaled by /crawl timer.
+     * About 40 minutes on floor 1, two hours around floor 10 and nearly four hours on floor 18.
+     */
+    public static int secondsFor(int number) {
+        int grid = gridFor(number);
+        return (int) ((15 * 60 + grid * grid * 90) * (Store.timerPercent() / 100.0));
+    }
+
     public Floor(Run run, int number) {
+        this(run, number, null);
+    }
+
+    /** With {@code saved}, rebuilds the floor object exactly as it was left: same place, same rooms, same timer. */
+    public Floor(Run run, int number, Store.SavedFloor saved) {
         this.run = run;
         this.number = number;
         this.theme = Theme.forFloor(number);
         this.level = run.level;
-        this.rng = RandomSource.create();
-        this.grid = Math.min(3 + (number - 1) / 2, 6);
+        this.seed = saved != null ? saved.seed : RandomSource.create().nextLong();
+        this.rng = RandomSource.create(seed);
+        this.grid = gridFor(number);
         // Every floor this run builds gets its own patch of ground, even a rebuilt one, so leftovers of an
         // old floor (blocks or monsters in unloaded chunks) can never turn up inside a new one.
-        this.origin = new BlockPos(run.nextSlot() * 1024, BASE_Y, run.index * 1024);
+        this.slot = saved != null ? saved.slot : run.nextSlot();
+        this.origin = new BlockPos(slot * 1024, BASE_Y, run.index * 1024);
         this.rooms = new Room[grid][grid];
         this.east = new boolean[grid][grid];
         this.south = new boolean[grid][grid];
         for (int x = 0; x < grid; x++) for (int z = 0; z < grid; z++) rooms[x][z] = new Room(x, z);
 
         layout();
-        build();
+        boolean resumed = saved != null && saved.planned.size() == grid * grid;
+        if (resumed) {
+            restore(saved);
+        } else {
+            build();
+        }
 
-        // Bigger floors get more time: 5 minutes plus 75 seconds a room.
-        this.totalTicks = (5 * 60 + grid * grid * 75) * 20;
-        this.ticksLeft = totalTicks;
+        this.totalTicks = resumed ? saved.totalTicks : secondsFor(number) * 20;
+        this.ticksLeft = resumed ? Math.max(20 * 60, saved.ticksLeft) : totalTicks;
         this.timerBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("Floor " + number),
                 BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
+    }
+
+    /** Marks this floor's monsters and traders, so leftovers from before a restart can be told apart. */
+    public void tag(Entity e) {
+        e.addTag(MOB_TAG);
+        e.addTag(genTag);
+    }
+
+    public Store.SavedFloor save() {
+        Store.SavedFloor s = new Store.SavedFloor();
+        s.number = number;
+        s.slot = slot;
+        s.seed = seed;
+        s.ticksLeft = ticksLeft;
+        s.totalTicks = totalTicks;
+        s.stairsOpen = stairsOpen;
+        s.monstersKilled = monstersKilled;
+        s.deaths = deaths;
+        for (int z = 0; z < grid; z++) {
+            for (int x = 0; x < grid; x++) {
+                s.planned.add(rooms[x][z].planned);
+                s.cleared.add(rooms[x][z].cleared);
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Picks a saved floor back up. The blocks are still in the world (cleared rooms keep their treasure
+     * chests); rooms that were mid-fight fill up again when someone walks in.
+     */
+    private void restore(Store.SavedFloor saved) {
+        totalMonsters = 0;
+        int i = 0;
+        for (int z = 0; z < grid; z++) {
+            for (int x = 0; x < grid; x++, i++) {
+                Room r = rooms[x][z];
+                r.planned = saved.planned.get(i);
+                totalMonsters += r.planned;
+                if (r.isCombat() && saved.cleared.get(i)) {
+                    r.cleared = true;
+                    r.activated = true;
+                }
+            }
+        }
+        monstersKilled = saved.monstersKilled;
+        deaths = saved.deaths;
+        BlockPos table = start.min.offset(8, 1, 4);
+        if (!level.getBlockState(table).is(Blocks.CRAFTING_TABLE)) {
+            // The world wasn't saved with the floor in it (a crash, or a copied save): put the blocks back.
+            build();
+        }
+        // Anything still standing from before the break (in chunks that stayed loaded) goes; rooms refill on entry.
+        int span = grid * CELL;
+        net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(origin.getX() - 8, BASE_Y - 4, origin.getZ() - 8,
+                origin.getX() + span + 8, BASE_Y + 16, origin.getZ() + span + 8);
+        for (Entity e : level.getEntitiesOfClass(Entity.class, area, e -> e.entityTags().contains(MOB_TAG) && !e.entityTags().contains(genTag))) {
+            e.discard();
+        }
+        if (saved.stairsOpen) {
+            bossRoom.cleared = true;
+            bossRoom.activated = true;
+            stairsOpen = true;
+            setStairs(true);
+        }
     }
 
     // ---------------------------------------------------------------- layout
@@ -192,11 +288,13 @@ public final class Floor {
         for (Room[] row : rooms) for (Room r : row) if (r.type == RoomType.MONSTER) rest.add(r);
         Collections.shuffle(rest, new java.util.Random(rng.nextLong()));
         int i = 0;
-        if (rest.size() >= 10) {
-            // One mid-floor rest stop on the larger floors.
+        // Rest stops spread along the way to the stairs: one on mid-sized floors, up to six on the huge ones.
+        int stops = rest.size() < 10 ? 0 : Math.min(6, 1 + rest.size() / 30);
+        for (int k = 1; k <= stops && !rest.isEmpty(); k++) {
+            int want = max * k / (stops + 1);
             Room best = rest.get(0);
             for (Room r : rest) {
-                if (Math.abs(dist[r.cx][r.cz] - max / 2) < Math.abs(dist[best.cx][best.cz] - max / 2)) best = r;
+                if (Math.abs(dist[r.cx][r.cz] - want) < Math.abs(dist[best.cx][best.cz] - want)) best = r;
             }
             best.type = RoomType.SAFE;
             rest.remove(best);
@@ -204,7 +302,7 @@ public final class Floor {
         int treasures = Math.max(1, rest.size() / 5);
         for (; i < treasures && i < rest.size(); i++) rest.get(i).type = RoomType.TREASURE;
         if (number >= 2) {
-            int districts = grid >= 5 ? 2 : 1;
+            int districts = Math.max(1, (grid - 2) / 2);
             for (int d = 0; d < districts && i < rest.size(); d++, i++) rest.get(i).district = true;
         }
         int party = Math.max(1, run.aliveCount());
@@ -465,8 +563,8 @@ public final class Floor {
                     .withColor(theme.color));
             syncBar(timerBar, here);
 
-            if (seconds == 300 || seconds == 60 || seconds == 30) {
-                Announcer.say(here, "Floor " + number + " collapses in " + (seconds >= 60 ? seconds / 60 + " minute" + (seconds >= 120 ? "s" : "") : seconds + " seconds")
+            if (seconds == 3600 || seconds == 1800 || seconds == 900 || seconds == 300 || seconds == 60 || seconds == 30) {
+                Announcer.say(here, "Floor " + number + " collapses in " + (seconds >= 3600 ? "an hour" : seconds >= 60 ? seconds / 60 + " minute" + (seconds >= 120 ? "s" : "") : seconds + " seconds")
                         + ". " + (stairsOpen ? "The stairs are open. Use them." : "The guardian is still alive. Just saying."));
                 for (ServerPlayer p : here) Announcer.sound(p, SoundEvents.BELL_BLOCK, 0.7f);
             } else if (seconds <= 10 && seconds > 0) {
@@ -481,6 +579,7 @@ public final class Floor {
     }
 
     public static String clock(int seconds) {
+        if (seconds >= 3600) return String.format("%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
         return String.format("%d:%02d", seconds / 60, seconds % 60);
     }
 
@@ -611,7 +710,7 @@ public final class Floor {
         trader.setCustomName(Component.literal(name).withStyle(ChatFormatting.GREEN));
         // Shown when you look at the trader; always-on tags are huge up close and cover the side panel.
         trader.setCustomNameVisible(false);
-        trader.addTag(MOB_TAG);
+        tag(trader);
         trader.getOffers().clear();
         trader.getOffers().addAll(stock);
         level.addFreshEntity(trader);
@@ -671,7 +770,7 @@ public final class Floor {
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), EntitySpawnReason.EVENT, null);
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);
-        mob.addTag(MOB_TAG);
+        tag(mob);
 
         double healthScale = 1.0 + 0.25 * (number - 1);
         // Damage grows a little more gently than health, so the deepest floors stay survivable.

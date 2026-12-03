@@ -6,6 +6,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -57,6 +58,7 @@ public class DungeonCrawl implements ModInitializer {
 
     /** Runs whose players all left, or that were going when the world closed. They carry on when a member joins. */
     private static final List<Store.SavedRun> paused = new ArrayList<>();
+    private static final List<net.minecraft.world.entity.Entity> strays = new ArrayList<>();
 
     public static List<Store.SavedRun> paused() {
         return paused;
@@ -103,8 +105,11 @@ public class DungeonCrawl implements ModInitializer {
             Run resumed = new Run(player.level().getServer(), dungeon, saved);
             runs.add(resumed);
             resumed.onRejoin(player);
-            Announcer.say(player, "Welcome back. The dungeon kept your place: floor " + resumed.deepest
-                    + ". It has been rebuilt while you were away, and the timer starts fresh.");
+            Announcer.say(player, saved.floor != null
+                    ? "Welcome back. The dungeon kept your place: floor " + resumed.deepest + ", rooms you cleared stay cleared, and "
+                            + Floor.clock(saved.floor.ticksLeft / 20) + " left on the clock. Monsters in half-fought rooms have regrouped."
+                    : "Welcome back. The dungeon kept your place: floor " + resumed.deepest
+                            + ". It has been rebuilt while you were away, and the timer starts fresh.");
             return;
         }
         // Their run ended while they were offline or on the death screen.
@@ -150,7 +155,22 @@ public class DungeonCrawl implements ModInitializer {
         });
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> Store.save());
 
+        // Monsters and traders left in the world by a floor that is no longer running (the game was closed
+        // mid-fight, or the floor collapsed while its chunks were unloaded) are cleared away when they load.
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (!world.dimension().equals(DUNGEON) || !entity.entityTags().contains(Floor.MOB_TAG)) return;
+            for (String t : entity.entityTags()) {
+                if (!t.startsWith(Floor.GEN_PREFIX)) continue;
+                for (Run r : runs) for (Floor f : r.floors.values()) if (!f.closed && f.genTag.equals(t)) return;
+            }
+            strays.add(entity);
+        });
+
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!strays.isEmpty()) {
+                for (net.minecraft.world.entity.Entity e : strays) if (!e.isRemoved()) e.discard();
+                strays.clear();
+            }
             for (Run r : new ArrayList<>(runs)) r.tick();
             Bombs.tick(server);
             Companions.tick(server);
@@ -397,7 +417,33 @@ public class DungeonCrawl implements ModInitializer {
                                         .executes(DungeonCrawl::box)))
                         .then(Commands.literal("skip")
                                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                                .executes(DungeonCrawl::skip))));
+                                .executes(DungeonCrawl::skip))
+                        .then(Commands.literal("timer")
+                                .executes(DungeonCrawl::timerInfo)
+                                .then(Commands.argument("percent", com.mojang.brigadier.arguments.IntegerArgumentType.integer(25, 400))
+                                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                        .executes(DungeonCrawl::timerSet)))));
+    }
+
+    /** Lists how long each floor lasts before it collapses. */
+    private static int timerInfo(CommandContext<CommandSourceStack> ctx) {
+        StringBuilder sb = new StringBuilder("Collapse timers (" + Store.timerPercent() + "% of normal):");
+        for (int n = 1; n <= Run.FINAL_FLOOR; n++) {
+            int g = Floor.gridFor(n);
+            sb.append("\n Floor ").append(n).append(": ").append(g * g).append(" rooms, ").append(Floor.clock(Floor.secondsFor(n)));
+        }
+        sb.append("\nOperators: /crawl timer <25-400> changes it for floors built from now on.");
+        ctx.getSource().sendSuccess(() -> Component.literal(sb.toString()), false);
+        return 1;
+    }
+
+    private static int timerSet(CommandContext<CommandSourceStack> ctx) {
+        int pct = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "percent");
+        Store.setTimerPercent(pct);
+        ctx.getSource().sendSuccess(() -> Component.literal("Collapse timers set to " + pct + "% of normal. Floor 1 now lasts "
+                + Floor.clock(Floor.secondsFor(1)) + ", floor " + Run.FINAL_FLOOR + " " + Floor.clock(Floor.secondsFor(Run.FINAL_FLOOR))
+                + ". Floors already built keep their clock."), true);
+        return 1;
     }
 
     private static Component text(String s, ChatFormatting... style) {

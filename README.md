@@ -15,14 +15,18 @@ Overseer comments on your performance.
   Tunnels, the Red Sun City, the Rail Yards, the Four Quarters, the Overgrown City, the Glass Maze,
   the Haunted Replica, the War Funnel, the Speedway, the Parade Grounds, the Proving Halls and six
   deeper floors of our own. Each has its own blocks, monsters and named guardian, and the tutorial
-  floors' safe rooms have a checkered diner floor. Floors get bigger (9 rooms up to 36) and
-  monsters tougher as you go down.
+  floors' safe rooms have a checkered diner floor. Floors get huge as you go down (16 rooms
+  on floor 1, 144 on floor 18), with hours on the clock for the deep floors, and monsters get
+  tougher.
+  See them: [floors 1–9](docs/floors/floors_01-09.jpg), [floors 10–18](docs/floors/floors_10-18.jpg)
+  and [how big they get](docs/floors/floor_sizes_from_above.jpg).
 - **Race and class on floor 3**: six races that change your size, title, particle trail and
   stats, and six classes with starting gear and a spell each. Change your mind up to twice on
   floor 3; after that it's locked for the run.
-- **Save and continue**: closing the world saves the crawl, and it continues from the deepest
-  floor the next time one of its crawlers joins.
-- **Collapse timer** on every floor, shown as a bar at the top of the screen. Anyone still on the
+- **Save and continue**: closing the world saves the crawl, and it continues the next time one of
+  its crawlers joins, on the same floor with the same rooms cleared and the clock where it stopped.
+- **Collapse timer** on every floor (39 minutes on floor 1, nearly 4 hours on floor 18;
+  operators can change it with `/crawl timer`), shown as a bar at the top of the screen. Anyone still on the
   floor when it hits zero is eliminated.
 - **Floor guardians**: a named boss sits on the stairwell of every floor.
 - **Solo mode**: `/crawl solo` sends you in alone with 5 lives. There is nobody to revive you, so
@@ -110,7 +114,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.8.0.jar`](downloads/dungeon-crawl-0.8.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.9.0.jar`](downloads/dungeon-crawl-0.9.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -168,7 +172,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.8.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.9.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
@@ -227,7 +231,8 @@ Open to LAN doesn't reach across the internet. You have three options:
   server's `mods` folder.
 - **A computer at home running a server**, with port forwarding set up on the router.
 
-Minecraft Realms can't be used: Java Edition Realms don't run Fabric mods.
+Minecraft Realms can't be used: Java Edition Realms don't run Fabric mods. [REALMS.md](REALMS.md)
+explains what it would take, and the always-on alternatives with prices.
 
 #### Do friends need the mod installed?
 

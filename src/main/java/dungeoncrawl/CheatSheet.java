@@ -165,7 +165,7 @@ public final class CheatSheet {
         section("Pawnbroker", "Buys your spare gear for emeralds.", "You give", "You get (emeralds)");
         for (MerchantOffer o : Loot.pawnOffers()) row(describe(o.getCostA()), o.getResult().getCount());
 
-        section("Floors", "Every floor has its own theme and guardian. Kill the guardian, then stand on the glowing stairwell.", "Floor", "Theme", "Guardian", "Normal monsters");
+        section("Floors", "Every floor has its own theme and guardian. Kill the guardian, then stand on the glowing stairwell. Floors grow as you go down; times are at the normal /crawl timer setting.", "Floor", "Theme", "Rooms", "Time to collapse", "Guardian", "Normal monsters");
         for (int n = 1; n <= Run.FINAL_FLOOR; n++) {
             Theme t = Theme.forFloor(n);
             List<String> mobs = new ArrayList<>();
@@ -173,7 +173,10 @@ public final class CheatSheet {
                 String mn = m.getDescription().getString();
                 if (!mobs.contains(mn)) mobs.add(mn);
             }
-            row(n, t.title, t.bossName + " (" + t.boss.getDescription().getString() + ")", String.join(", ", mobs));
+            int g = Floor.gridFor(n);
+            int secs = (15 * 60 + g * g * 90);
+            row(n, t.title, g * g + " (" + g + "×" + g + ")", secs >= 3600 ? secs / 3600 + " h " + secs / 60 % 60 + " min" : secs / 60 + " min",
+                    t.bossName + " (" + t.boss.getDescription().getString() + ")", String.join(", ", mobs));
         }
 
         section("Custom monsters", "These replace some normal spawns. Add your own: see MONSTERS.md.", "Monster", "Based on", "Floors", "Abilities", "Notes");

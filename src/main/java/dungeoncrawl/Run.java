@@ -97,7 +97,10 @@ public final class Run {
     public Run(MinecraftServer server, ServerLevel level, Store.SavedRun saved) {
         this.server = server;
         this.level = level;
-        this.index = Store.nextRunIndex();
+        // Runs saved by 0.9.0 and later come back to the same strip, where their floor is still standing.
+        this.index = saved.index != null && saved.floor != null ? saved.index : Store.nextRunIndex();
+        this.slots = saved.index != null ? saved.slots : 0;
+        this.savedFloor = saved.floor;
         this.leader = UUID.fromString(saved.leader);
         this.leaderName = saved.leaderName;
         this.solo = saved.solo;
@@ -124,6 +127,11 @@ public final class Run {
         s.leader = leader.toString();
         s.leaderName = leaderName;
         s.deepest = Math.max(1, deepest);
+        s.index = index;
+        s.slots = slots;
+        Floor deep = floors.get(s.deepest);
+        if (deep != null && !deep.closed) s.floor = deep.save();
+        else if (savedFloor != null && savedFloor.number == s.deepest) s.floor = savedFloor;
         for (Member m : members.values()) {
             Store.SavedMember sm = new Store.SavedMember();
             sm.id = m.id.toString();
@@ -190,9 +198,13 @@ public final class Run {
     private Floor floor(int number) {
         Floor floor = floors.get(number);
         if (floor != null && !floor.closed) return floor;
-        floor = new Floor(this, number);
+        Store.SavedFloor saved = savedFloor != null && savedFloor.number == number ? savedFloor : null;
+        savedFloor = null;
+        long t0 = System.nanoTime();
+        floor = new Floor(this, number, saved);
         floors.put(number, floor);
-        DungeonCrawl.LOG.info("Generated floor {} ({} rooms, {}): {}", number, floor.roomCount(), floor.theme.title, floor.describe());
+        DungeonCrawl.LOG.info("{} floor {} ({} rooms, {}, {} ms, {} to collapse): {}", saved != null ? "Resumed" : "Generated", number,
+                floor.roomCount(), floor.theme.title, (System.nanoTime() - t0) / 1_000_000, Floor.clock(floor.ticksLeft / 20), floor.describe());
         floor.startAge = age;
         if (number > deepest) {
             boolean first = deepest == 0;
@@ -214,6 +226,8 @@ public final class Run {
     }
 
     private int slots;
+    /** The floor a resumed run left off on, until it is built again. */
+    private Store.SavedFloor savedFloor;
 
     /** A fresh patch of the run's strip for each floor it builds. */
     int nextSlot() {

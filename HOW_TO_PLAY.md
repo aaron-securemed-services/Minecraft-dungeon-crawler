@@ -31,6 +31,7 @@ first.
 | `/crawl monsters` | List every kind of monster the dungeon knows |
 | `/crawl version` | Show which version of the mod is running |
 | `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
+| `/crawl timer` | See how long each floor lasts before it collapses (operators: `/crawl timer <percent>` to change it) |
 
 ## The goal of each floor
 
@@ -48,19 +49,33 @@ emeralds, XP and loot, but it costs time.
 
 ### The collapse timer
 
-The bar at the top of the screen counts down. The Overseer warns you at 5 minutes, 1 minute and
-30 seconds, and the last 10 seconds count down in red. **When it hits zero the floor collapses,
+The bar at the top of the screen counts down. The Overseer warns you at 1 hour, 30 and 15
+minutes, 5 minutes, 1 minute and 30 seconds, and the last 10 seconds count down in red. **When it hits zero the floor collapses,
 and everyone still on it is eliminated**, whatever lives they have left. That includes anyone
 who is on the death screen or offline at that moment.
 
-Bigger floors get more time:
+Floors get much bigger as you go down, and bigger floors get much more time. In the books a floor
+lasts days; here it's hours, which is enough to plan: split up, scout, pick which rooms are worth
+clearing, stock up in a safe room, then go for the guardian together.
 
-| Floors | Rooms | Time |
-| --- | --- | --- |
-| 1–2 | 9 | 16:15 |
-| 3–4 | 16 | 25:00 |
-| 5–6 | 25 | 36:15 |
-| 7–18 | 36 | 50:00 |
+| Floors | Rooms | Safe rooms | District bosses | Time |
+| --- | --- | --- | --- | --- |
+| 1–2 | 16 (4×4) | 1 | 1 (from floor 2) | 39 minutes |
+| 3–4 | 25 (5×5) | 1 | 1 | 52 minutes |
+| 5–6 | 36 (6×6) | 2 | 2 | 1 h 9 min |
+| 7–8 | 49 (7×7) | 2 | 2 | 1 h 28 min |
+| 9–10 | 64 (8×8) | 3 | 3 | 1 h 51 min |
+| 11–12 | 81 (9×9) | 3 | 3 | 2 h 16 min |
+| 13–14 | 100 (10×10) | 4 | 4 | 2 h 45 min |
+| 15–16 | 121 (11×11) | 4 | 4 | 3 h 16 min |
+| 17–18 | 144 (12×12) | 5 | 5 | 3 h 51 min |
+
+`/crawl timer` shows the times. An operator can make every floor faster or slower with
+`/crawl timer <percent>` (25 to 400; 50 halves the clock, 200 doubles it). It applies to floors
+built from then on.
+
+The timer only runs while someone in the crawl is online, and it's saved when everyone leaves
+(see below), so a long floor can take several evenings.
 
 ### The eighteen floors
 
@@ -98,8 +113,12 @@ tougher: Grubwick has 100 health on floor 1, and the Hollow King has 780 on floo
 
 Eighteen floors take many hours, so a crawl doesn't have to be finished in one sitting. **Close
 the world (or everyone logs off) and the crawl is saved.** The next time one of its crawlers joins
-the world, it carries on from the deepest floor the crawl reached. That floor is rebuilt fresh,
-with a full timer. Lives, race, class and levels are kept; ghosts come back with 1 life.
+the world, it carries on from the deepest floor the crawl reached, **exactly where you left it**:
+the same rooms, rooms you cleared stay cleared (and their treasure chests stay), an open stairwell
+stays open, and the timer carries on from where it stopped. Rooms you were halfway through fill
+up with monsters again when you walk back in. You start in the floor's start room. Lives, race,
+class and levels are kept; ghosts come back with 1 life. (Crawls saved by versions before 0.9.0
+continue on a fresh copy of the floor with a full timer.)
 `/crawl status` lists saved crawls that are waiting.
 
 ## Reading the screen
@@ -129,7 +148,7 @@ with a full timer. Lives, race, class and levels are kept; ghosts come back with
 | Room | How to spot it | What's there |
 | --- | --- | --- |
 | **Start room** | White quartz floor, where you arrive | A **Quartermaster** shop. You heal here, and monsters can't stay |
-| **Safe room** | White quartz floor, floors 3 and deeper (one per floor) | Another Quartermaster, healing, no monsters |
+| **Safe room** | White quartz floor; one on the first floors, up to five on the deepest, spread along the way to the stairs | Another Quartermaster, the safe-room tables, healing, no monsters |
 | **Monster room** | Stone floor, often with pillars | A pack of monsters |
 | **Treasure room** | Looks like a monster room, with one extra monster | Clear it and a **chest** appears with a loot box for each player, emeralds and food |
 | **Guardian room** | Dark pad in the middle | The guardian, its helpers, and the stairwell |
@@ -586,11 +605,14 @@ your sword before a fight.
    and monsters that follow you in get sent home.
 6. **Clear the treasure rooms.** A treasure room has one extra monster and pays out a loot box per
    player.
-7. **Watch the clock.** Floor 1 gives you 16 minutes. If time is under 5 minutes and the
-   guardian is still alive, stop clearing rooms and go for the guardian.
-8. **Kill the guardian's helpers first,** then focus on the guardian.
-9. **Keep eating.** Fighting burns hunger fast, and you only heal naturally on a full food bar.
-10. **Losing still makes you stronger.** Levels carry over between runs, so each attempt gets a
+7. **Watch the clock.** Floor 1 gives you 39 minutes; the deep floors give hours. If time is
+   under 15 minutes and the guardian is still alive, stop clearing rooms and go for the guardian.
+8. **Make a plan on the big floors.** They're mazes of up to 144 rooms. Split up to scout, call
+   out the safe rooms, kill the district bosses (their Stairwell Map points to the stairs), and
+   meet up before the guardian.
+9. **Kill the guardian's helpers first,** then focus on the guardian.
+10. **Keep eating.** Fighting burns hunger fast, and you only heal naturally on a full food bar.
+11. **Losing still makes you stronger.** Levels carry over between runs, so each attempt gets a
     little easier.
 
 ## Make it easier (or practise)
