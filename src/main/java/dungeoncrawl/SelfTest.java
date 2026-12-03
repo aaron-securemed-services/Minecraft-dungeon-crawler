@@ -493,6 +493,73 @@ final class SelfTest {
         }
         for (Store.CompanionDef cd : new java.util.ArrayList<>(d.companions)) Companions.remove(p(), cd.name);
         check(Companions.count(id) == 0, "companions removed");
+        clickWindowsAndNewSpells(f, c, d);
+    }
+
+    /** 0.8.0: click-to-make table windows, Magic Missile, Arcane Shield, and trades over 64 emeralds. */
+    private static void clickWindowsAndNewSpells(Floor f, net.minecraft.core.BlockPos c, Store.PlayerData d) {
+        var level = (net.minecraft.server.level.ServerLevel) f.level;
+        // Alchemy window: clicking the healing potion brews it, without a glass bottle.
+        for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
+            if (p().getInventory().getItem(i).is(net.minecraft.world.item.Items.GLASS_BOTTLE)) p().getInventory().setItem(i, ItemStack.EMPTY);
+        }
+        p().getInventory().setItem(20, new ItemStack(net.minecraft.world.item.Items.ROTTEN_FLESH, 3));
+        Alchemy.showMenu(p());
+        check(p().containerMenu instanceof TableMenu.Menu, "alchemy window opens");
+        int brewed = d.potionsBrewed;
+        ItemStack icon = p().containerMenu.getSlot(0).getItem().copy();
+        check(icon.has(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE) && Boolean.TRUE.equals(icon.get(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE)),
+                "healing icon glows when you have the parts");
+        p().containerMenu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p());
+        check(d.potionsBrewed == brewed + 1, "clicking the icon brews the potion");
+        check(p().containerMenu.getCarried().isEmpty() && !p().containerMenu.getSlot(0).getItem().isEmpty(), "icons can't be taken out of the window");
+        p().containerMenu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p());
+        check(d.potionsBrewed == brewed + 1, "no parts, no potion");
+        p().closeContainer();
+        // Armorer window lists your gear; left-click reinforces.
+        ItemStack sword = new ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+        p().getInventory().setItem(0, sword);
+        p().getInventory().setItem(26, Loot.coins(30));
+        p().getInventory().setItem(27, new ItemStack(net.minecraft.world.item.Items.IRON_NUGGET, 10));
+        Workshop.showMenu(p(), Workshop.Table.ARMORER);
+        check(p().containerMenu instanceof TableMenu.Menu, "armorer window opens");
+        int swordButton = -1;
+        for (int i = 0; i < p().containerMenu.slots.size() && swordButton < 0; i++) {
+            if (p().containerMenu.getSlot(i).getItem().is(net.minecraft.world.item.Items.IRON_SWORD)) swordButton = i;
+        }
+        check(swordButton >= 0, "armorer window shows the sword");
+        if (swordButton >= 0) p().containerMenu.clicked(swordButton, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p());
+        var sharp = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        check(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(sharp, p().getInventory().getItem(0)) == 1, "left-click reinforced the sword");
+        p().closeContainer();
+        // Magic Missile: hits the monster in front of you.
+        look(c.getX() + 0.5, c.getY(), c.getZ() - 2.5, 0f, 0f);
+        net.minecraft.world.entity.monster.zombie.Zombie z = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        z.snapTo(c.getX() + 0.5, c.getY(), c.getZ() + 3.5, 180f, 0f);
+        z.setNoAi(true);
+        z.addTag(Floor.MOB_TAG);
+        level.addFreshEntity(z);
+        check(Persona.missileTarget(p(), 24) == z, "magic missile finds the target in front");
+        member().mana = 100;
+        float before = z.getHealth();
+        check(Persona.cast(p(), member(), Persona.Spell.MAGIC_MISSILE) && z.getHealth() < before, "magic missile hits: " + before + " -> " + z.getHealth());
+        z.discard();
+        // Arcane Shield: no damage while it lasts.
+        member().mana = 100;
+        check(Persona.cast(p(), member(), Persona.Spell.ARCANE_SHIELD) && Persona.shielded(p()), "arcane shield is up");
+        boolean allowed = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
+                .allowDamage(p(), level.damageSources().generic(), 5f);
+        check(!allowed, "arcane shield blocks damage");
+        // Trades over 64 emeralds use both cost slots, and the new tomes are for sale.
+        boolean slotsOk = true, missile = false, shield = false;
+        for (var o : Loot.shopOffers(Run.FINAL_FLOOR, level)) {
+            if (o.getCostA().getCount() > 64 || o.getCostB().getCount() > 64) slotsOk = false;
+            Persona.Spell t = Persona.tomeOf(o.getResult());
+            if (t == Persona.Spell.MAGIC_MISSILE) missile = true;
+            if (t == Persona.Spell.ARCANE_SHIELD) shield = true;
+        }
+        check(slotsOk, "no trade asks for more than 64 emeralds in one slot");
+        check(missile && shield, "magic missile and arcane shield tomes for sale");
     }
 
     private static void wipeTest() {

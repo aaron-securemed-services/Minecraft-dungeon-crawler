@@ -37,11 +37,13 @@ Overseer comments on your performance.
 - **Bombs and crafting**: five bombs (Lobber Bomb, Smoke Curtain, Fire Jug, Sticky Lobber, Fuse
   Stick) crafted from parts monsters drop, and an Explosives Handling skill that levels up.
 - **Stats, mana and spells**: five stats with 3 points per level, mana on the XP bar, spell tomes
-  that teach new spells, and spells that level up with use.
+  that teach new spells (including Magic Missile and Arcane Shield), and spells that level up with use.
 - **Followers and sponsors**: the audience grows as you play, paying out Fan Boxes and attracting
   sponsors who send gifts.
 - **Elites and district bosses**: titled elite monsters, and named mini-bosses that drop a map to
   the stairs. Every monster shows a health bar.
+- **Cheat sheet**: every spell, potion, recipe, shop item, monster and achievement in one place:
+  [CHEATSHEET.md](CHEATSHEET.md), or as a spreadsheet: [docs/cheatsheet.xlsx](docs/cheatsheet.xlsx).
 - **Safe-room tables**: buy a Sapper's Table (bombs, stronger blasts), an Armorer's Table (repair
   and enchant your gear), a Kitchen (buff meals from monster drops) and an Alchemy Table. Each
   levels up with every floor you clear.
@@ -108,7 +110,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.7.0.jar`](downloads/dungeon-crawl-0.7.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.8.0.jar`](downloads/dungeon-crawl-0.8.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -166,7 +168,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.7.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.8.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
@@ -304,3 +306,10 @@ client with `DUNGEONCRAWL_DEMO=1` and `--quickPlaySingleplayer <world>`: the fir
 walked through the side panel, both traders, the locker, the alchemy menu, monster health bars, the
 race and class menu and the stats sheet, and the log prints `DEMO SHOT <name>` whenever a scene is
 ready to capture. On a headless Linux machine this works under Xvfb with Mesa's software drivers.
+
+The cheat sheet is generated from the mod's data. After changing spells, recipes, the shop or
+monsters, regenerate it: start a server with `DUNGEONCRAWL_CHEATSHEET=1`
+(`DUNGEONCRAWL_CHEATSHEET=1 ./gradlew runServer --args=nogui`), which writes
+`run/cheatsheet/CHEATSHEET.md` and `run/cheatsheet/cheatsheet.json` and stops. Copy the Markdown
+file to `CHEATSHEET.md` and build the spreadsheet with
+`python3 tools/cheatsheet_xlsx.py run/cheatsheet/cheatsheet.json docs/cheatsheet.xlsx` (needs `openpyxl`).

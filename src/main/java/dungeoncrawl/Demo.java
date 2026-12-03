@@ -84,108 +84,85 @@ final class Demo {
             cmd("crawl solo");
         });
         step(100, () -> {
-            // The diner safe room: checkered floor and the four table blocks.
             BlockPos c = floor().start.center();
-            look(new Vec3(c.getX() + 0.5, c.getY() + 1.5, c.getZ() + 6.5), 180f, 28f);
-            p().getInventory().setSelectedSlot(firstSlot(Items.STONE_SWORD));
+            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 2.5), 0f, 10f);
             Store.PlayerData d = Store.get(id);
-            for (Workshop.Table t : Workshop.Table.values()) d.tables.put(t.id(), 3);
+            for (Workshop.Table t : Workshop.Table.values()) d.tables.put(t.id(), 2);
             Alchemy.useKit(p(), Alchemy.kit());
-            Loot.give(p(), new ItemStack(Items.GUNPOWDER, 8));
-            Loot.give(p(), new ItemStack(Items.IRON_NUGGET, 12));
-            Loot.give(p(), new ItemStack(Items.ROTTEN_FLESH, 8));
-            Loot.give(p(), new ItemStack(Items.BONE, 6));
-            Loot.give(p(), new ItemStack(Items.SPIDER_EYE, 3));
-            Loot.give(p(), new ItemStack(Items.STRING, 3));
-            Loot.give(p(), new ItemStack(Items.COAL, 3));
-            Loot.give(p(), Loot.coins(64));
+            Loot.give(p(), new ItemStack(Items.ROTTEN_FLESH, 7));
+            Loot.give(p(), new ItemStack(Items.BONE, 5));
+            Loot.give(p(), new ItemStack(Items.STRING, 2));
+            Loot.give(p(), new ItemStack(Items.GUNPOWDER, 5));
+            Loot.give(p(), new ItemStack(Items.IRON_NUGGET, 8));
+            Loot.give(p(), Loot.coins(40));
+            Alchemy.showMenu(p());
         });
-        shot("01_diner_safe_room_tables");
-        step(5, () -> Workshop.showMenu(p(), Workshop.Table.SAPPER));
-        shot("02_sappers_table");
+        shot("01_alchemy_window");
+        step(5, () -> DungeonCrawl.LOG.info("DEMO MOUSE 0 0 2"));
+        shot("02_alchemy_hover_ready");
+        step(5, () -> DungeonCrawl.LOG.info("DEMO MOUSE 3 0 2"));
+        shot("03_alchemy_hover_missing");
         step(5, () -> {
-            ItemStack sword = new ItemStack(Items.IRON_SWORD);
-            sword.setDamageValue(120);
-            p().getInventory().setItem(p().getInventory().getSelectedSlot(), sword);
-            Workshop.showMenu(p(), Workshop.Table.ARMORER);
+            DungeonCrawl.LOG.info("DEMO MOUSE -1 -1 0");
+            p().closeContainer();
+            Workshop.showMenu(p(), Workshop.Table.SAPPER);
         });
-        shot("03_armorers_table");
-        step(5, () -> Workshop.showMenu(p(), Workshop.Table.KITCHEN));
-        shot("04_kitchen");
-        step(5, () -> {
-            Entity qm = trader("Quartermaster");
-            if (qm != null) qm.interact(p(), InteractionHand.MAIN_HAND, qm.position());
-        });
-        shot("05_quartermaster_trades");
+        shot("04_sapper_window");
         step(5, () -> {
             p().closeContainer();
-            BlockPos c = floor().start.center();
-            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 2.5), 0f, 0f);
-            Companions.add(p(), "fighter", "Sir Bonk");
-            Companions.add(p(), "cat", "Mittens");
-            Companions.setSkin(p(), "Sir Bonk", "texture:knight");
-            Companions.setSkin(p(), "Mittens", "persian");
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            sword.setDamageValue(120);
+            p().getInventory().setItem(0, sword);
+            Workshop.showMenu(p(), Workshop.Table.ARMORER);
+        });
+        step(5, () -> DungeonCrawl.LOG.info("DEMO MOUSE 0 0 1"));
+        shot("05_armorer_window_hover");
+        step(5, () -> {
+            DungeonCrawl.LOG.info("DEMO MOUSE -1 -1 0");
+            p().closeContainer();
+            Workshop.showMenu(p(), Workshop.Table.KITCHEN);
+        });
+        shot("06_kitchen_window");
+        step(5, () -> {
+            p().closeContainer();
+            // A monster room, frozen, to aim the Magic Missile at.
+            Floor f = floor();
+            Floor.Room target = null;
+            for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) if (r.type == Floor.RoomType.MONSTER && target == null) target = r;
+            BlockPos c = target.center();
+            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() - 6.5), 0f, 4f);
+            Persona.learnForDemo(p(), Persona.Spell.MAGIC_MISSILE);
+            Persona.learnForDemo(p(), Persona.Spell.ARCANE_SHIELD);
         });
         step(60, () -> {
-            Entity a = Companions.entityOf(id, "Sir Bonk", server);
-            Entity b = Companions.entityOf(id, "Mittens", server);
-            Vec3 at = p().position();
-            if (a != null) a.teleportTo(at.x + 1.4, at.y, at.z + 1.2);
-            if (b != null) b.teleportTo(at.x - 1.2, at.y, at.z + 1.4);
-            if (a != null) a.setYRot(180f);
-            if (b != null) b.setYRot(180f);
+            int n = 0;
+            for (UUID m : floor().mobRooms.keySet()) {
+                Mob mob = floor().loaded(m);
+                if (mob == null) continue;
+                mob.setNoAi(true);
+                Vec3 at = p().position();
+                mob.teleportTo(at.x + (n == 0 ? 0.3 : (n % 2 == 0 ? 4 : -4)), at.y, at.z + 7 + n);
+                n++;
+            }
+            for (int i = 0; i < 9; i++) if (Persona.spellOf(p().getInventory().getItem(i)) == Persona.Spell.MAGIC_MISSILE) p().getInventory().setSelectedSlot(i);
+        });
+        for (int i = 0; i < 3; i++) {
+            step(45, () -> {
+                run().members.get(id).mana = 100;
+                Persona.cast(p(), run().members.get(id), Persona.Spell.MAGIC_MISSILE);
+            });
+        }
+        step(2, () -> DungeonCrawl.LOG.info("DEMO SHOT 07_magic_missile"));
+        step(60, () -> {});
+        step(5, () -> {
+            run().members.get(id).mana = 100;
+            Persona.cast(p(), run().members.get(id), Persona.Spell.ARCANE_SHIELD);
+            for (int i = 0; i < 9; i++) if (Persona.spellOf(p().getInventory().getItem(i)) == Persona.Spell.ARCANE_SHIELD) p().getInventory().setSelectedSlot(i);
         });
         step(5, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
         step(20, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
-        shot("06_companions");
-        step(5, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
-        step(5, () -> {
-            Journal.ensure(p());
-            for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
-                ItemStack s = p().getInventory().getItem(i);
-                if (!Journal.isJournal(s)) continue;
-                Journal.refresh(p(), s);
-                p().getInventory().setItem(i, ItemStack.EMPTY);
-                p().getInventory().setItem(p().getInventory().getSelectedSlot(), s);
-                break;
-            }
-        });
-        step(20, () -> p().openItemGui(p().getMainHandItem(), InteractionHand.MAIN_HAND));
-        shot("07_journal");
-        step(5, () -> {
-            p().closeContainer();
-            cmd("crawl monsters");
-        });
-        shot("08_monster_list");
-        // A look at the themed floors.
-        String[] names = {"", "", "09_floor2_lower_tunnels", "10_floor3_red_sun_city", "11_floor4_rail_yards", "12_floor5_four_quarters",
-                "13_floor6_overgrown_city", "14_floor7_glass_maze", "15_floor8_haunted_replica", "16_floor9_war_funnel", "17_floor10_speedway",
-                "18_floor11_parade_grounds", "19_floor12_proving_halls"};
-        for (int n = 2; n <= 12; n++) {
-            final int floorNo = n;
-            step(5, () -> {
-                if (floorNo == 4) {
-                    cmd("crawl race ogrekin");
-                    cmd("crawl class bulwark");
-                }
-                run().skipFloor(p());
-            });
-            step(120, () -> {
-                Floor f = floor();
-                Floor.Room target = null;
-                for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) if (r.type == Floor.RoomType.MONSTER && target == null) target = r;
-                if (target == null) target = f.start;
-                BlockPos c = target.center();
-                look(new Vec3(c.getX() + 0.5, c.getY() + 1, c.getZ() - 6.5), 0f, 12f);
-            });
-            step(40, () -> {
-                for (UUID m : floor().mobRooms.keySet()) {
-                    Mob mob = floor().loaded(m);
-                    if (mob != null) mob.setNoAi(true);
-                }
-            });
-            shot(names[floorNo]);
-        }
+        step(2, () -> DungeonCrawl.LOG.info("DEMO SHOT 08_arcane_shield"));
+        step(60, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
         step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
     }
 

@@ -258,7 +258,12 @@ public final class Loot {
         else give(player, stack);
     }
 
+    /** A trade for emeralds. Prices over 64 use both cost slots (one slot holds at most a stack). */
     private static MerchantOffer offer(int price, ItemStack result) {
+        if (price > 64) {
+            return new MerchantOffer(new ItemCost(Items.EMERALD, 64), java.util.Optional.of(new ItemCost(Items.EMERALD, price - 64)),
+                    ItemInfo.annotate(result), 9999, 0, 0f);
+        }
         return new MerchantOffer(new ItemCost(Items.EMERALD, price), ItemInfo.annotate(result), 9999, 0, 0f);
     }
 
@@ -291,11 +296,8 @@ public final class Loot {
         offers.add(offer(pf, new ItemStack(feet)));
     }
 
-    /** A trade for more than 64 emeralds uses both cost slots. */
     private static MerchantOffer offer2(int price, ItemStack result) {
-        if (price <= 64) return offer(price, result);
-        return new MerchantOffer(new ItemCost(Items.EMERALD, 64), java.util.Optional.of(new ItemCost(Items.EMERALD, price - 64)),
-                ItemInfo.annotate(result), 9999, 0, 0f);
+        return offer(price, result);
     }
 
     /**
@@ -389,6 +391,9 @@ public final class Loot {
         offers.add(offer(20, Locker.bedroll()));
         offers.add(offer(25, Alchemy.kit()));
         for (Workshop.Table t : Workshop.Table.values()) offers.add(offer(t.price, Workshop.item(t)));
+        // Spell tomes for the two general-purpose spells; the rest only come from loot boxes.
+        offers.add(offer(20, Persona.tome(Persona.Spell.MAGIC_MISSILE)));
+        offers.add(offer(35, Persona.tome(Persona.Spell.ARCANE_SHIELD)));
         if (floor >= 2) offers.add(offer(8, Alchemy.manaDraught()));
         // Loot boxes
         offers.add(offer(15, box(Tier.BRONZE)));
