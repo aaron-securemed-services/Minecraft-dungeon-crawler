@@ -134,10 +134,32 @@ public final class Store {
         public String leaderName;
         public int deepest;
         public List<SavedMember> members = new ArrayList<>();
+        /** Where this run's strip of the dungeon is, so a resumed run comes back to the same floor. 0.9.0+. */
+        public Integer index;
+        public int slots;
+        /** The deepest floor as it was left: layout seed, timer, which rooms are done. Null in older saves. */
+        public SavedFloor floor;
+    }
+
+    /** A floor's progress, so a long floor isn't lost when everyone logs off. */
+    public static final class SavedFloor {
+        public int number;
+        public int slot;
+        public long seed;
+        public int ticksLeft;
+        public int totalTicks;
+        public boolean stairsOpen;
+        public int monstersKilled;
+        public int deaths;
+        /** One entry per room, row by row: how many monsters it holds and whether it is done. */
+        public List<Integer> planned = new ArrayList<>();
+        public List<Boolean> cleared = new ArrayList<>();
     }
 
     private static final class Root {
         int runCounter = 0;
+        /** Collapse timer as a percentage of normal, set by an operator with /crawl timer. */
+        int timerPercent = 100;
         Map<String, PlayerData> players = new HashMap<>();
         List<SavedRun> savedRuns = new ArrayList<>();
     }
@@ -204,6 +226,15 @@ public final class Store {
     }
 
     /** Each run gets its own strip of the dungeon dimension so old floors never overlap new ones. */
+    public static int timerPercent() {
+        return root.timerPercent <= 0 ? 100 : root.timerPercent;
+    }
+
+    public static void setTimerPercent(int percent) {
+        root.timerPercent = percent;
+        save();
+    }
+
     public static int nextRunIndex() {
         return root.runCounter++;
     }

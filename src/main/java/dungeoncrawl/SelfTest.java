@@ -136,6 +136,8 @@ final class SelfTest {
             Floor f = floor();
             check(f != null && f.number == n, "on floor " + n + " layout " + (f == null ? "?" : f.describe()));
             check(f.roomAt(p().blockPosition()) == f.start, "standing in start room");
+            check(f.roomCount() == Floor.gridFor(n) * Floor.gridFor(n) && f.totalTicks == Floor.secondsFor(n) * 20,
+                    "floor " + n + " has " + f.roomCount() + " rooms and " + Floor.clock(f.totalTicks / 20) + " on the clock");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
             if (n == 1) newFeatures(f);
             if (n == 4) {
@@ -320,7 +322,7 @@ final class SelfTest {
         int xpBefore = Store.get(id).explosivesXp;
         Mob dummy = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         dummy.snapTo(c.getX() - 4.5, c.getY(), c.getZ() - 1.5, 0, 0);
-        dummy.addTag(Floor.MOB_TAG);
+        f.tag(dummy);
         dummy.setNoAi(true);
         f.level.addFreshEntity(dummy);
         float hp = dummy.getHealth();
@@ -537,7 +539,7 @@ final class SelfTest {
         net.minecraft.world.entity.monster.zombie.Zombie z = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         z.snapTo(c.getX() + 0.5, c.getY(), c.getZ() + 3.5, 180f, 0f);
         z.setNoAi(true);
-        z.addTag(Floor.MOB_TAG);
+        floor().tag(z);
         level.addFreshEntity(z);
         check(Persona.missileTarget(p(), 24) == z, "magic missile finds the target in front");
         member().mana = 100;
@@ -562,6 +564,11 @@ final class SelfTest {
         check(missile && shield, "magic missile and arcane shield tomes for sale");
     }
 
+    private static BlockPos savedOrigin;
+    private static String savedLayout;
+    private static int[] savedDone;
+    private static net.minecraft.world.entity.Entity strayMob;
+
     private static void wipeTest() {
         // Solo run: pause it, save it, load it back, resume it, then get wiped out by a collapse.
         step(5, () -> cmd("crawl solo"));
@@ -572,6 +579,24 @@ final class SelfTest {
         });
         step(5, () -> {
             check(run().deepest == 2, "skipped to floor 2");
+            // Leave some progress behind: a cleared room, time used up, and a stray monster from "before".
+            Floor f2 = floor();
+            Floor.Room done = null;
+            for (Floor.Room[] row : f2.rooms) for (Floor.Room r : row) if (done == null && r.type == Floor.RoomType.MONSTER) done = r;
+            done.cleared = true;
+            done.activated = true;
+            f2.ticksLeft = f2.totalTicks - 20 * 600;
+            savedOrigin = f2.origin;
+            savedLayout = f2.describe();
+            savedDone = new int[]{done.cx, done.cz};
+            net.minecraft.world.entity.monster.zombie.Zombie stray = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(f2.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+            BlockPos sc = f2.start.center();
+            stray.snapTo(sc.getX() + 2.5, sc.getY(), sc.getZ() + 2.5, 0, 0);
+            stray.addTag(Floor.MOB_TAG);
+            stray.addTag(f2.genTag);
+            stray.setPersistenceRequired();
+            f2.level.addFreshEntity(stray);
+            strayMob = stray;
             DungeonCrawl.pause(run());
             check(run() == null && DungeonCrawl.paused().size() == 1, "run paused");
             Store.save();
@@ -584,6 +609,11 @@ final class SelfTest {
         step(5, () -> {
             check(run() != null && run().deepest == 2 && DungeonCrawl.paused().isEmpty(), "run resumed on floor 2");
             check(floor() != null && floor().roomAt(p().blockPosition()) == floor().start, "resumed at the floor start");
+            check(floor().origin.equals(savedOrigin) && floor().describe().equals(savedLayout), "resumed the same floor, same place and layout");
+            check(floor().rooms[savedDone[0]][savedDone[1]].cleared, "cleared room stays cleared");
+            check(Math.abs(floor().ticksLeft - (floor().totalTicks - 20 * 600)) < 200, "timer kept: " + Floor.clock(floor().ticksLeft / 20)
+                    + " of " + Floor.clock(floor().totalTicks / 20));
+            check(strayMob.isRemoved(), "monster left over from before the break was cleared away");
             check(run().members.get(id).lives == Run.SOLO_LIVES, "lives kept");
             floor().ticksLeft = 30;
         });

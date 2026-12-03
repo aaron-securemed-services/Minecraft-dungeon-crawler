@@ -273,6 +273,7 @@ public final class Monsters {
             if (minion == null) continue;
             minion.snapTo(mob.getX() + (i == 0 ? 1 : -1), mob.getY(), mob.getZ(), 0, 0);
             minion.addTag(Floor.MOB_TAG);
+            for (String t : mob.entityTags()) if (t.startsWith(Floor.GEN_PREFIX)) minion.addTag(t);
             minion.addTag("dc_minion");
             minion.setCustomName(Component.literal("Minion").withStyle(ChatFormatting.GRAY));
             level.addFreshEntity(minion);
