@@ -369,6 +369,7 @@ public class DungeonCrawl implements ModInitializer {
                         .then(Commands.literal("hud").executes(DungeonCrawl::hud))
                         .then(Commands.literal("version").executes(DungeonCrawl::version))
                         .then(Commands.literal("journal").executes(DungeonCrawl::journal))
+                        .then(Commands.literal("map").executes(DungeonCrawl::map))
                         .then(Commands.literal("monsters").executes(DungeonCrawl::monsters))
                         .then(Commands.literal("companion")
                                 .executes(DungeonCrawl::companions)
@@ -490,6 +491,7 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl monsters", "every kind of monster the dungeon knows"},
                 {"/crawl version", "which version of the mod is running"},
                 {"/crawl journal", "get your Crawler's Journal: progress level by level"},
+                {"/crawl map", "get this floor's Crawler's Map: only the rooms you've found"},
                 {"/crawl companion", "add, name, dress and remove your companions"},
                 {"/crawl status", "every crawl in progress"},
         };
@@ -690,6 +692,21 @@ public class DungeonCrawl implements ModInitializer {
         src.sendSuccess(() -> text(" /crawl companion add <fighter|cat|raptor> <name>", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion skin <name> <skin>   (see SKINS.md)", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion remove <name>", ChatFormatting.GRAY), false);
+        return 1;
+    }
+
+    private static int map(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a crawler can carry a map.");
+        Run r = runOf(player.getUUID());
+        Run.Member m = r == null ? null : r.members.get(player.getUUID());
+        Floor f = m == null ? null : r.floors.get(m.floor);
+        if (f == null || f.closed) return fail(ctx, "You need to be on a dungeon floor for a map.");
+        if (Minimap.give(player, f)) {
+            ctx.getSource().sendSuccess(() -> text("Here's the Crawler's Map for floor " + f.number + ". Hold it in your off-hand (press F) to keep it on screen.", ChatFormatting.GRAY), false);
+        } else {
+            ctx.getSource().sendSuccess(() -> text("You already have this floor's map. It fills in as your party finds rooms.", ChatFormatting.GRAY), false);
+        }
         return 1;
     }
 

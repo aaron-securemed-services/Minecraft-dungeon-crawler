@@ -317,6 +317,7 @@ public final class Run {
         }
 
         Store.PlayerData data = Store.get(player.getUUID());
+        if (!m.ghost) Minimap.give(player, floor);
         if (!m.ghost && floor.number > data.deepestFloor) data.deepestFloor = floor.number;
         if (!m.ghost) {
             if (floor.number >= 3) Achievement.grant(player, Achievement.DEEPER);

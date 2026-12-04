@@ -272,6 +272,10 @@ final class SelfTest {
         }
         step(2, () -> {
             check(f.stairsOpen, "stairs open");
+            if (n == 1) {
+                Minimap.update(f);
+                check(mapPixel(f, f.bossRoom.center().offset(3, 0, 3)) != 0, "guardian room on the map once visited");
+            }
             if (n == 2) {
                 boolean hasMap = false;
                 for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
@@ -468,8 +472,20 @@ final class SelfTest {
         });
     }
 
+    private static byte mapPixel(Floor f, BlockPos at) {
+        var d = f.level.getMapData(f.mapId);
+        int step = 1 << d.scale;
+        int x = Math.floorDiv(at.getX() - d.centerX, step) + 64, z = Math.floorDiv(at.getZ() - d.centerZ, step) + 64;
+        return d.colors[x + z * 128];
+    }
+
     /** Bombs, recipes, lockers, tomes, side panel and the Pawnbroker, checked on floor 1. */
     private static void newFeatures(Floor f) {
+        // The Crawler's Map: handed out on arrival, showing only what the party has found.
+        check(f.mapId != null && Minimap.has(p(), f), "Crawler's Map handed out");
+        check(f.mapId != null && f.level.getMapData(f.mapId).locked, "map is locked (no real terrain painted)");
+        check(mapPixel(f, f.start.center()) != 0, "start room is on the map");
+        check(mapPixel(f, f.bossRoom.center().offset(3, 0, 3)) == 0, "unexplored guardian room is blank on the map");
         for (var key : Bombs.recipeKeys()) check(server.getRecipeManager().byKey(key).isPresent(), "recipe loaded: " + key.identifier());
         net.minecraft.core.BlockPos c = f.start.center();
         check(f.level.getBlockState(c.offset(0, 0, -4)).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE), "crafting table in the start room");

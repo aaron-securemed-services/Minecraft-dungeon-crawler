@@ -125,6 +125,25 @@ class and levels are kept; ghosts come back with 1 life. (Crawls saved by versio
 continue on a fresh copy of the floor with a full timer.)
 `/crawl status` lists saved crawls that are waiting.
 
+## The Crawler's Map
+
+On every floor you get a **Crawler's Map** (if you lose it, type `/crawl map`). It starts almost
+empty and **only shows the rooms your party has been in**, plus the corridors leading out of them,
+so you can see which exits you haven't tried yet. Everyone in the party shares the same map, and
+party members holding theirs show up on it as arrows.
+
+| Colour | Room |
+| --- | --- |
+| Light blue | Start or safe room |
+| Red | Monsters still in it |
+| Blue | Flooded (floor 5's Sea Quarter) |
+| Green | Cleared |
+| Purple | The guardian's room (the stairwell pad turns gold when it opens) |
+
+**Hold it in your off-hand** (select it and press **F**) to keep it in the corner of the screen
+while you fight with your sword. Hold it in your main hand for a big view. It's taken back when
+you leave the floor, and you get the next floor's map when you arrive.
+
 ## Reading the screen
 
 - **Side panel (right of the screen):** your crawler interface. It shows the floor, time left

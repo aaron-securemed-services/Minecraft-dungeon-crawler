@@ -67,6 +67,8 @@ public final class Floor {
         boolean district;
         /** How many monsters this room will hold, decided when the floor is made so the total is known. */
         int planned;
+        /** Someone from the party has stood in it, so it shows on the Crawler's Map. */
+        boolean seen;
         /** Part of Floor 5's flooded Sea Quarter. */
         boolean sea;
         /** Pool style (see {@link Wilds}), 0 for a dry room. */
@@ -121,6 +123,9 @@ public final class Floor {
     /** Monsters that belong to no room's count: roaming Hunters and Lusca's pups, with the room they started in. */
     final Map<UUID, Room> extras = new HashMap<>();
     UUID kiwiId;
+    /** The Crawler's Map for this floor, and a fingerprint of what it last showed. */
+    net.minecraft.world.level.saveddata.maps.MapId mapId;
+    int mapState;
     boolean drained;
     boolean seaAnnounced;
     int huntersSpawned;
@@ -177,6 +182,9 @@ public final class Floor {
 
         this.totalTicks = resumed ? saved.totalTicks : secondsFor(number) * 20;
         this.ticksLeft = resumed ? Math.max(20 * 60, saved.ticksLeft) : totalTicks;
+        start.seen = true;
+        Minimap.create(this);
+        Minimap.update(this);
         this.timerBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("Floor " + number),
                 BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
     }
@@ -201,6 +209,7 @@ public final class Floor {
             for (int x = 0; x < grid; x++) {
                 s.planned.add(rooms[x][z].planned);
                 s.cleared.add(rooms[x][z].cleared);
+                s.seen.add(rooms[x][z].seen);
             }
         }
         return s;
@@ -218,7 +227,9 @@ public final class Floor {
                 Room r = rooms[x][z];
                 r.planned = saved.planned.get(i);
                 totalMonsters += r.planned;
+                if (saved.seen != null && saved.seen.size() == grid * grid && saved.seen.get(i)) r.seen = true;
                 if (r.isCombat() && saved.cleared.get(i)) {
+                    r.seen = true;
                     r.cleared = true;
                     r.activated = true;
                 }
@@ -552,6 +563,7 @@ public final class Floor {
             for (ServerPlayer player : run.playersOnFloor(number, true)) {
                 Room room = roomAt(player.blockPosition());
                 if (room == null) continue;
+                room.seen = true;
                 if (!room.activated && ready(room)) activate(room, player);
                 if (room.isHaven() && age % 40 == 0) {
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, true, false, true));
@@ -564,6 +576,7 @@ public final class Floor {
         }
 
         if (age % 20 == 0) {
+            Minimap.update(this);
             unstickClimbers();
             for (UUID id : mobRooms.keySet()) {
                 Mob mob = loaded(id);

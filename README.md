@@ -22,6 +22,8 @@ Overseer comments on your performance.
   Recital pulls you in, unless you end the fight with a potion on Kiwi. Flooded vaults and
   raptor nests turn up as event rooms deeper down, and you can bring a **raptor companion** that
   grows every floor.
+- **Crawler's Map**: a map of each floor that only fills in as your party explores. Hold it in
+  your off-hand as a minimap.
 - **Spend stat points with the mouse**: click the enchanting table in any safe room (or sneak +
   right-click your journal) and click a stat.
 
