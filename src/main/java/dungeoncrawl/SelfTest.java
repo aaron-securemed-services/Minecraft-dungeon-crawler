@@ -75,18 +75,23 @@ final class SelfTest {
             run().skipFloor(p());
         });
         step(60, () -> run().skipFloor(p()));
-        step(80, () -> seaQuarter(floor()));
-        step(40, () -> run().skipFloor(p()));
-        step(80, () -> huntingGrounds(floor()));
-        step(5, () -> tp(floor().bossRoom.center().offset(3, 0, 3)));
-        int[] polls = {0};
-        step(5, () -> {
-            if (!floor().bossRoom.activated && polls[0]++ < 200) throw new Retry();
-            kiwiCheck(floor(), floor().bossRoom);
-        });
-        step(5, () -> {
-            log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
-            server.halt(false);
+        // Each part queues its own follow-up steps, so the next part is queued only after them.
+        step(80, () -> {
+            seaQuarter(floor());
+            step(40, () -> run().skipFloor(p()));
+            step(80, () -> {
+                huntingGrounds(floor());
+                step(5, () -> tp(floor().bossRoom.center().offset(3, 0, 3)));
+                int[] polls = {0};
+                step(5, () -> {
+                    if (!floor().bossRoom.activated && polls[0]++ < 200) throw new Retry();
+                    kiwiCheck(floor(), floor().bossRoom);
+                    step(5, () -> {
+                        log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
+                        server.halt(false);
+                    });
+                });
+            });
         });
     }
 
