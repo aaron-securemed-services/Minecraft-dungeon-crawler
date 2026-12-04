@@ -10,8 +10,8 @@ it, and get down the stairwell before the floor collapses, while a smug announce
 Overseer comments on your performance.
 
 > **New here? Read the [Beginner's Guide](https://aaron-securemed-services.github.io/Minecraft-dungeon-crawler/)**: how to
-> install it, your first crawl, and how to survive, on one easy page. (Same guide in the repo:
-> [docs/index.html](docs/index.html).)
+> install it, your first crawl, and how to survive, on one easy page. (If that page doesn't open,
+> the same information is in [HOW_TO_PLAY.md](HOW_TO_PLAY.md).)
 
 ## What's in it
 
