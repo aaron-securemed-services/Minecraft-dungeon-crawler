@@ -103,7 +103,7 @@ public final class CheatSheet {
         section("Classes", "Picked on floor 3, together with your race.", "Class", "Spell", "What it does");
         for (Persona.CrawlerClass c : Persona.CrawlerClass.values()) row(c.title, c.spell.title, c.description);
 
-        section("Stats", "You get 3 points per crawler level. Spend them in a start or safe room (/crawl stats).", "Stat", "What a point does");
+        section("Stats", "You get 3 points per crawler level. Spend them in a start or safe room: click the enchanting table (or sneak + right-click your journal, or /crawl stats), then click a stat.", "Stat", "What a point does");
         for (Stats.Stat s : Stats.Stat.values()) row(s.title, s.description);
 
         section("Potions (Alchemy Table)", "Buy an Alchemy Table (" + Alchemy.KIT_PRICE + " emeralds), then click the brewing stand in any start or safe room. The table supplies the bottles.",
@@ -125,7 +125,7 @@ public final class CheatSheet {
 
         section("Bombs", "Throw with right-click. Crafted in a crafting table (or the Sapper's Table), bought, or found. Stronger with Explosives Handling.",
                 "Bomb", "Crafting recipe (any shape)", "What it does");
-        String[] files = {"lobber_bomb", "smoke_curtain", "fire_jug", "sticky_lobber", "fuse_stick"};
+        String[] files = Bombs.RECIPES.toArray(new String[0]);
         Bombs.Bomb[] bombs = Bombs.Bomb.values();
         for (int i = 0; i < bombs.length; i++) {
             String recipe = "";
@@ -170,9 +170,11 @@ public final class CheatSheet {
             Theme t = Theme.forFloor(n);
             List<String> mobs = new ArrayList<>();
             for (var m : t.mobs) {
-                String mn = m.getDescription().getString();
+                String mn = m == net.minecraft.world.entity.EntityTypes.CHICKEN ? "Raptor (giant chicken)" : m.getDescription().getString();
                 if (!mobs.contains(mn)) mobs.add(mn);
             }
+            if (n == 5) mobs.add("Sea Quarter: Drowned Deckhand, Concierge Shark, Spite Puffer, Sentinel Gun");
+            if (n == 6) mobs.add("roaming Hunters after 5 minutes");
             int g = Floor.gridFor(n);
             int secs = (15 * 60 + g * g * 90);
             row(n, t.title, g * g + " (" + g + "×" + g + ")", secs >= 3600 ? secs / 3600 + " h " + secs / 60 % 60 + " min" : secs / 60 + " min",

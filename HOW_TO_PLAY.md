@@ -89,8 +89,8 @@ have a red-and-white checkered diner floor.
 | 2 | The Lower Tunnels | Damp, mossy tunnels; drowned join in | Old Brinegut (drowned) |
 | 3 | The Red Sun City | Brick and timber village under a red glow; bandits, witches | The Ringmaster (illusioner) |
 | 4 | The Rail Yards | Iron and coal railway works; robbers and husks | The Stationmaster (vindicator) |
-| 5 | The Four Quarters | Four castle quarters of water, sand, ice and fire | The Castellan of Four (piglin brute) |
-| 6 | The Overgrown City | A jungle-swallowed city full of hunters | The Grand Huntmaster (pillager) |
+| 5 | The Four Quarters | Four castle quarters; one is the flooded **Sea Quarter** with a sunken submarine | Lusca, the Brood Mother (elder guardian) |
+| 6 | The Hunting Grounds | A jungle-swallowed city: **raptor packs**, and **Hunters** who track you down | Big Tina (ravager), with Kiwi |
 | 7 | The Glass Maze | A bright fairytale maze of glass | The Glass Witch (witch) |
 | 8 | The Haunted Replica | A pale, ghostly copy of a home town | The Collector (evoker) |
 | 9 | The War Funnel | Blood-red fortress streets of rival armies | The Warlord (vindicator) |
@@ -106,6 +106,10 @@ have a red-and-white checkered diner floor.
 
 Floors 13 to 18 haven't been written in the books yet, so those are our own.
 
+Floors 5 and 6 follow the books most closely; see [Floors 5 and 6: water and dinosaurs](#floors-5-and-6-water-and-dinosaurs).
+From floor 7 on, a floor sometimes has an **event room**: a **flooded vault** (a deep pool with
+sharks, and a treasure chest when you clear it) or a **raptor nest**.
+
 Monsters get about 25% more health and 10% more damage with every floor. Guardians get much
 tougher: Grubwick has 100 health on floor 1, and the Hollow King has 780 on floor 18.
 
@@ -120,6 +124,27 @@ up with monsters again when you walk back in. You start in the floor's start roo
 class and levels are kept; ghosts come back with 1 life. (Crawls saved by versions before 0.9.0
 continue on a fresh copy of the floor with a full timer.)
 `/crawl status` lists saved crawls that are waiting.
+
+## The Crawler's Map
+
+On every floor you get a **Crawler's Map** (if you lose it, type `/crawl map`). It starts almost
+empty and **only shows the rooms your party has been in**, plus the corridors leading out of them,
+so you can see which exits you haven't tried yet. Everyone in the party shares the same map, and
+party members holding theirs show up on it as arrows.
+
+| Colour | Room |
+| --- | --- |
+| Light blue | Start or safe room |
+| Red | Monsters still in it |
+| Blue | Flooded (floor 5's Sea Quarter) |
+| Green | Cleared |
+| Purple | The guardian's room (the stairwell pad turns gold when it opens) |
+
+**Hold it in your off-hand** (select it and press **F**) to keep it in the corner of the screen
+while you fight with your sword. Hold it in your main hand for a big view. It's taken back when
+you leave the floor, and you get the next floor's map when you arrive.
+
+![The Crawler's Map: only the rooms you have been in are drawn](docs/screens/minimap.jpg)
 
 ## Reading the screen
 
@@ -346,8 +371,11 @@ Every crawler has five stats, starting at 5:
 
 Every crawler level gives **3 stat points**. As in the books, points pile up until you've picked a
 race and class on floor 3, and you can **only spend them while standing in a start or safe room**.
-Type `/crawl stats` and click the green **[+1]** buttons, or type `/crawl stat strength 2`.
-Stats are kept between runs.
+**Spend them with the mouse:** right-click the **enchanting table** in the corner of any start or
+safe room (or **sneak + right-click your journal**, or type `/crawl stats`). A window opens with
+your five stats: **left-click** a stat to add 1 point, **right-click** to add 5. Hover over a stat to
+see what it does. You can still type `/crawl stat strength 2` if you prefer. The side panel and
+your journal remind you when you have points waiting. Stats are kept between runs.
 
 **Mana** refills over time (faster with Intelligence) and is spent on spells. You start with 15.
 
@@ -405,11 +433,14 @@ you. They can't die, and they catch up with you if they get left behind.
 - A **fighter** looks like a player, carries a sword that gets better each floor, and attacks
   monsters near you.
 - A **cat** follows you and casts a magic bolt at a nearby monster every few seconds.
+- A **raptor** (once you've reached floor 2) runs at your side and bites monsters that get close.
+  It starts knee-high and **grows every floor**, up to pony size from floor 7. Call it Mongo.
 
 | Command | What it does |
 | --- | --- |
 | `/crawl companion add fighter <name>` | Add a fighter called `<name>` |
 | `/crawl companion add cat <name>` | Add a cat called `<name>` |
+| `/crawl companion add raptor <name>` | Add a raptor called `<name>` (from floor 2) |
 | `/crawl companion skin <name> <skin>` | Change its look: a player's skin (`player:Notch`), your own picture (`texture:knight`) or a cat coat (`persian`) |
 | `/crawl companion remove <name>` | Send it home |
 | `/crawl companion` | List your companions |
@@ -419,6 +450,49 @@ spaces in the skin command: `/crawl companion skin "Sir Bonk" player:Notch`. To 
 skins, see [SKINS.md](SKINS.md).
 
 Companions don't earn XP or loot of their own.
+
+## Floors 5 and 6: water and dinosaurs
+
+These two floors follow the books' Sea quadrant and Hunting Grounds.
+
+### Floor 5: the Sea Quarter
+
+One quarter of the Four Quarters (the one with the guardian in it) is **flooded**. Its rooms have
+pools: shallow ones you can wade, deep ones three blocks down, and islands joined by bridges. The
+pools step down one block at a time, so you can always climb out.
+
+- **Locals:** Drowned Deckhands (some with tridents), Concierge Sharks (guardians) and Spite
+  Puffers (pufferfish).
+- **The Akula:** one room holds a sunken submarine with its deck at floor level. Its captain is
+  the quarter's district boss, guarded by Sentinel Guns. On the conning tower is the **bilge pump
+  lever**: pull it and every pool in the Sea Quarter **drains** (fish flop on the floor); pull it
+  again to flood it.
+- **Lusca, the Brood Mother**, guards the stairs. She lives in the moat around the island in the
+  middle of her room and keeps having **Octo-Shark Pups**. The stairwell pad is on the island.
+- **Get ready on floor 4:** the Quartermaster sells the **Scroll of Water Breathing** (3 minutes
+  of breathing underwater) and the **Belt of Buoyancy** (leggings: hold your breath much longer,
+  swim much faster). You can brew **Water Breathing** at the Alchemy Table from a pufferfish and
+  string. The **Chum Bomb** (rotten flesh, gunpowder, paper) makes every monster within 10 blocks
+  forget you and go for the bait for 8 seconds.
+
+### Floor 6: the Hunting Grounds
+
+- **Raptors** hunt in packs. They're fast, they bite, and they pounce from a few blocks away.
+  (Yes, they look like very large chickens. The System has a sense of humour.)
+- **Hunters.** For the first **5 minutes** you're left alone (the grace period; the Overseer warns
+  you a minute before it ends). After that, **Hunters** arrive every 45 seconds or so, up to a few
+  at a time, and **track the nearest crawler through the corridors, room by room**. They won't go
+  into a safe room; they wait outside. Each one you kill drops a **Hunter's Hand**.
+- **Prize counter:** the floor 6 Quartermaster trades **3 Hunter's Hands for a Gold Prize Box**.
+  The Pawnbroker pays 6 emeralds a hand.
+- **Big Tina** guards the stairs, with **Kiwi**, the glowing raptor pack mother, at her side.
+  Every 10 seconds Tina sings **The Recital**: anyone who can see her is slowed, made dizzy and
+  pulled toward her. **Break line of sight** behind a pillar or a doorway. Kill Kiwi and Tina gets
+  angrier.
+- **The kind ending:** buy **I Take It All Back** from the floor 6 Quartermaster (30 emeralds) and
+  **right-click Kiwi with it** during the fight. Kiwi and Tina turn back into what they were (a
+  bear and her cub), the fight ends without a kill, the stairs open, and everyone gets a **Gold
+  Encore Box** and the **Encore** achievement.
 
 ## Your Crawler's Journal
 
@@ -575,6 +649,9 @@ you have; the rest show as `???`.
 | Under New Management | Kill a district boss | Silver |
 | Internet Famous | Reach 1,000 followers | Gold |
 | Brought To You By | Get a sponsor | Gold |
+| Turnabout | Kill a Hunter on floor 6 | Silver |
+| Encore | End Big Tina's fight with the I Take It All Back potion | Gold |
+| Bilge Rat | Pull the submarine's pump lever on floor 5 | Bronze |
 | Dungeon Champion | Clear floor 18 | Celestial |
 
 </details>

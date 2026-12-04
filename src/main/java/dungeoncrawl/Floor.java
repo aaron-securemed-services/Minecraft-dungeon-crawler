@@ -67,6 +67,14 @@ public final class Floor {
         boolean district;
         /** How many monsters this room will hold, decided when the floor is made so the total is known. */
         int planned;
+        /** Someone from the party has stood in it, so it shows on the Crawler's Map. */
+        boolean seen;
+        /** Part of Floor 5's flooded Sea Quarter. */
+        boolean sea;
+        /** Pool style (see {@link Wilds}), 0 for a dry room. */
+        int pool;
+        /** Event room kind on deeper floors (see {@link Wilds}), 0 for none. */
+        int event;
         final Set<UUID> mobs = new HashSet<>();
 
         Room(int cx, int cz) {
@@ -95,8 +103,8 @@ public final class Floor {
     final BlockPos origin;
     final int grid;
     final Room[][] rooms;
-    private final boolean[][] east;
-    private final boolean[][] south;
+    final boolean[][] east;
+    final boolean[][] south;
     Room start;
     Room bossRoom;
 
@@ -104,14 +112,23 @@ public final class Floor {
     public int ticksLeft;
     public boolean closed;
     public boolean stairsOpen;
-    private int age;
+    int age;
 
     private final ServerBossEvent timerBar;
-    private ServerBossEvent bossBar;
-    private UUID bossId;
+    ServerBossEvent bossBar;
+    UUID bossId;
     final Map<UUID, Room> mobRooms = new HashMap<>();
     final List<UUID> traders = new ArrayList<>();
-    private final RandomSource rng;
+    final RandomSource rng;
+    /** Monsters that belong to no room's count: roaming Hunters and Lusca's pups, with the room they started in. */
+    final Map<UUID, Room> extras = new HashMap<>();
+    UUID kiwiId;
+    /** The Crawler's Map for this floor, and a fingerprint of what it last showed. */
+    net.minecraft.world.level.saveddata.maps.MapId mapId;
+    int mapState;
+    boolean drained;
+    boolean seaAnnounced;
+    int huntersSpawned;
 
     /** Tag on every monster and trader this floor object spawned; anything tagged by an older copy is cleared away. */
     public static final String GEN_PREFIX = "dcgen_";
@@ -165,6 +182,9 @@ public final class Floor {
 
         this.totalTicks = resumed ? saved.totalTicks : secondsFor(number) * 20;
         this.ticksLeft = resumed ? Math.max(20 * 60, saved.ticksLeft) : totalTicks;
+        start.seen = true;
+        Minimap.create(this);
+        Minimap.update(this);
         this.timerBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("Floor " + number),
                 BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
     }
@@ -189,6 +209,7 @@ public final class Floor {
             for (int x = 0; x < grid; x++) {
                 s.planned.add(rooms[x][z].planned);
                 s.cleared.add(rooms[x][z].cleared);
+                s.seen.add(rooms[x][z].seen);
             }
         }
         return s;
@@ -206,7 +227,9 @@ public final class Floor {
                 Room r = rooms[x][z];
                 r.planned = saved.planned.get(i);
                 totalMonsters += r.planned;
+                if (saved.seen != null && saved.seen.size() == grid * grid && saved.seen.get(i)) r.seen = true;
                 if (r.isCombat() && saved.cleared.get(i)) {
+                    r.seen = true;
                     r.cleared = true;
                     r.activated = true;
                 }
@@ -305,6 +328,7 @@ public final class Floor {
             int districts = Math.max(1, (grid - 2) / 2);
             for (int d = 0; d < districts && i < rest.size(); d++, i++) rest.get(i).district = true;
         }
+        Wilds.plan(this);
         int party = Math.max(1, run.aliveCount());
         double partyScale = 1.0 + 0.4 * (party - 1);
         for (Room[] row : rooms) {
@@ -327,7 +351,7 @@ public final class Floor {
         else south[bx][bz] = true;
     }
 
-    private int[][] distancesFrom(int sx, int sz) {
+    int[][] distancesFrom(int sx, int sz) {
         int[][] dist = new int[grid][grid];
         for (int[] row : dist) java.util.Arrays.fill(row, -1);
         ArrayDeque<int[]> queue = new ArrayDeque<>();
@@ -404,6 +428,8 @@ public final class Floor {
                     set(pos, ox + 11, BASE_Y + 1, oz + 4, Blocks.FLETCHING_TABLE.defaultBlockState());
                     set(pos, ox + 5, BASE_Y + 1, oz + 12, Blocks.SMITHING_TABLE.defaultBlockState());
                     set(pos, ox + 11, BASE_Y + 1, oz + 12, Blocks.SMOKER.defaultBlockState());
+                    // The level-up altar: right-click to spend stat points with the mouse.
+                    set(pos, ox + 3, BASE_Y + 1, oz + 3, Blocks.ENCHANTING_TABLE.defaultBlockState());
                 } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
                     BlockState pillar = theme.pillar.defaultBlockState();
                     for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {
@@ -452,6 +478,7 @@ public final class Floor {
                 }
             }
         }
+        Wilds.build(this);
     }
 
     /** The stairwell is a 3x3 pad in the middle of the guardian's room. */
@@ -474,6 +501,25 @@ public final class Floor {
         int lx = rx - cx * CELL, lz = rz - cz * CELL;
         if (lx < 1 || lz < 1 || lx > ROOM - 2 || lz > ROOM - 2) return null;
         return rooms[cx][cz];
+    }
+
+    /** The grid cell a position is in (corridors count with the room they lead out of), or null off the floor. */
+    int[] cellOf(BlockPos p) {
+        int cx = Math.floorDiv(p.getX() - origin.getX(), CELL), cz = Math.floorDiv(p.getZ() - origin.getZ(), CELL);
+        if (cx < 0 || cz < 0 || cx >= grid || cz >= grid) return null;
+        return new int[]{cx, cz};
+    }
+
+    /** The neighbouring cell on the shortest corridor route from one cell to another. */
+    int[] stepToward(int fx, int fz, int tx, int tz) {
+        int[][] dist = distancesFrom(tx, tz);
+        int[] best = {fx, fz};
+        int bestD = dist[fx][fz];
+        if (fx + 1 < grid && east[fx][fz] && dist[fx + 1][fz] >= 0 && dist[fx + 1][fz] < bestD) { best = new int[]{fx + 1, fz}; bestD = dist[fx + 1][fz]; }
+        if (fx > 0 && east[fx - 1][fz] && dist[fx - 1][fz] >= 0 && dist[fx - 1][fz] < bestD) { best = new int[]{fx - 1, fz}; bestD = dist[fx - 1][fz]; }
+        if (fz + 1 < grid && south[fx][fz] && dist[fx][fz + 1] >= 0 && dist[fx][fz + 1] < bestD) { best = new int[]{fx, fz + 1}; bestD = dist[fx][fz + 1]; }
+        if (fz > 0 && south[fx][fz - 1] && dist[fx][fz - 1] >= 0 && dist[fx][fz - 1] < bestD) best = new int[]{fx, fz - 1};
+        return best;
     }
 
     public int combatRooms() {
@@ -517,6 +563,7 @@ public final class Floor {
             for (ServerPlayer player : run.playersOnFloor(number, true)) {
                 Room room = roomAt(player.blockPosition());
                 if (room == null) continue;
+                room.seen = true;
                 if (!room.activated && ready(room)) activate(room, player);
                 if (room.isHaven() && age % 40 == 0) {
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1, true, false, true));
@@ -529,6 +576,7 @@ public final class Floor {
         }
 
         if (age % 20 == 0) {
+            Minimap.update(this);
             unstickClimbers();
             for (UUID id : mobRooms.keySet()) {
                 Mob mob = loaded(id);
@@ -575,6 +623,7 @@ public final class Floor {
             }
         }
 
+        Wilds.tick(this);
         if (ticksLeft <= 0) collapse();
     }
 
@@ -651,6 +700,7 @@ public final class Floor {
 
     private void activate(Room room, ServerPlayer trigger) {
         room.activated = true;
+        Wilds.onEnter(this, room);
         int party = Math.max(1, run.aliveCount());
         double partyScale = 1.0 + 0.4 * (party - 1);
 
@@ -659,12 +709,14 @@ public final class Floor {
             case MONSTER, TREASURE -> {
                 int count = room.planned - (room.district ? 1 : 0);
                 for (int i = 0; i < count; i++) {
-                    spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
+                    EntityType<? extends Mob> wild = Wilds.pick(this, room, rng);
+                    spawnMob(room, wild != null ? wild : theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
                 }
                 if (room.district) {
                     Mob boss = spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party, Kind.DISTRICT);
                     if (boss != null) {
                         districtBosses.add(boss.getUUID());
+                        Wilds.onDistrict(this, room, boss);
                         Announcer.say(run.playersOnFloor(number, false), "District boss: " + districtNames.get(boss.getUUID())
                                 + ". Word is it carries a map to the stairs. Word is also that it bites.");
                     }
@@ -677,6 +729,7 @@ public final class Floor {
                 for (int i = 0; i < adds; i++) {
                     spawnMob(room, theme.mobs.get(rng.nextInt(theme.mobs.size())), trigger, false, party);
                 }
+                if (boss != null) Wilds.onBoss(this, room, boss, trigger, rng);
                 if (boss != null) {
                     bossBar = new ServerBossEvent(UUID.randomUUID(), Component.literal(theme.bossName).withStyle(ChatFormatting.RED),
                             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
@@ -730,7 +783,8 @@ public final class Floor {
         return room.center();
     }
 
-    enum Kind { NORMAL, ELITE, DISTRICT, GUARDIAN }
+    /** EXTRA: an ordinary monster of exactly the type asked for (never swapped for a custom one, never elite). */
+    enum Kind { NORMAL, ELITE, DISTRICT, GUARDIAN, EXTRA }
 
     static final List<String> ELITE_TITLES = List.of("Swift", "Armored", "Hulking", "Frenzied");
     static final List<String> DISTRICT_NAMES = List.of("Gristle the Mean", "Old Mother Rot", "Spindleshanks", "Captain Bunions",
@@ -758,7 +812,7 @@ public final class Floor {
     private Mob spawnMob(Room room, EntityType<? extends Mob> type, ServerPlayer trigger, boolean isBoss, int party, Kind kind) {
         // Some ordinary monsters come from the JSON monster list (see MONSTERS.md) instead of the theme's own mobs.
         Monsters.Def def = null;
-        if ((kind == Kind.NORMAL || kind == Kind.ELITE) && rng.nextInt(100) < 40) def = Monsters.pick(number, theme.name(), rng);
+        if ((kind == Kind.NORMAL || kind == Kind.ELITE) && !Wilds.ownRoster(room) && rng.nextInt(100) < 40) def = Monsters.pick(number, theme.name(), rng);
         Mob mob = def != null ? Monsters.create(def, level) : null;
         if (mob == null) {
             def = null;
@@ -771,6 +825,7 @@ public final class Floor {
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);
         tag(mob);
+        Wilds.prepare(this, room, mob, rng);
 
         double healthScale = 1.0 + 0.25 * (number - 1);
         // Damage grows a little more gently than health, so the deepest floors stay survivable.
@@ -781,7 +836,7 @@ public final class Floor {
             if (health != null) health.setBaseValue((60 + 40 * number) * (1.0 + 0.5 * (party - 1)));
             if (damage != null) damage.setBaseValue(damage.getBaseValue() * damageScale * 1.5);
             AttributeInstance scale = mob.getAttribute(Attributes.SCALE);
-            if (scale != null) scale.setBaseValue(type == EntityTypes.RAVAGER ? 1.25 : 1.8);
+            if (scale != null) scale.setBaseValue(type == EntityTypes.RAVAGER ? 1.5 : type == EntityTypes.ELDER_GUARDIAN ? 1.3 : 1.8);
             AttributeInstance follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
             if (follow != null) follow.setBaseValue(48);
             baseNames.put(mob.getUUID(), Component.literal(theme.bossName).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
@@ -819,7 +874,9 @@ public final class Floor {
                 name.append(Component.literal("Elite " + title + " ").withStyle(ChatFormatting.GOLD));
                 mob.setCustomNameVisible(true);
             }
-            name.append(def != null ? Component.literal(def.name).withColor(Monsters.color(def)) : type.getDescription().copy().withColor(theme.color));
+            Component wildName = Wilds.label(room, mob);
+            name.append(def != null ? Component.literal(def.name).withColor(Monsters.color(def))
+                    : wildName != null ? wildName : type.getDescription().copy().withColor(theme.color));
             baseNames.put(mob.getUUID(), name);
         }
         if (def != null) Monsters.apply(mob, def);
@@ -831,6 +888,49 @@ public final class Floor {
         room.mobs.add(mob.getUUID());
         mobRooms.put(mob.getUUID(), room);
         return mob;
+    }
+
+    /** One more ordinary monster in a room that is already awake (Kiwi, for instance). */
+    Mob spawnExtraInRoom(Room room, EntityType<? extends Mob> type, ServerPlayer trigger) {
+        return spawnMob(room, type, trigger, false, Math.max(1, run.aliveCount()), Kind.EXTRA);
+    }
+
+    /** Big Tina's fight ends without a kill: everything in her room leaves, the stairs open, and everyone is rewarded. */
+    void endPeacefully(ServerPlayer hero) {
+        Room room = bossRoom;
+        Vec3Holder at = new Vec3Holder();
+        for (UUID id : new ArrayList<>(room.mobs)) {
+            Mob mob = loaded(id);
+            if (mob != null) {
+                if (id.equals(kiwiId)) at.v = mob.position();
+                mob.discard();
+            }
+            monstersKilled++;
+            mobRooms.remove(id);
+            baseNames.remove(id);
+            elites.remove(id);
+        }
+        room.mobs.clear();
+        kiwiId = null;
+        bossId = null;
+        if (bossBar != null) {
+            bossBar.removeAllPlayers();
+            bossBar = null;
+        }
+        Wilds.reunion(this, at.v != null ? at.v : net.minecraft.world.phys.Vec3.atBottomCenterOf(room.center().offset(3, 0, 3)));
+        List<ServerPlayer> here = run.playersOnFloor(number, false);
+        Announcer.say(here, hero.getName().getString() + " gave Kiwi the potion. Big Tina remembers her mother, and the show is over. "
+                + "Not a single death. The audience is booing. I'm not. I'm not crying either. Stairs are open.");
+        for (ServerPlayer p : run.playersOnFloor(number, true)) {
+            Loot.give(p, Loot.box(Loot.Tier.GOLD, "Encore"));
+            Achievement.grant(p, Achievement.RECITAL);
+        }
+        openStairs();
+        if (!room.cleared) clearRoom(room);
+    }
+
+    private static final class Vec3Holder {
+        net.minecraft.world.phys.Vec3 v;
     }
 
     /** Redraws the monster's name with a health bar after it. */
@@ -883,6 +983,16 @@ public final class Floor {
 
     /** Returns true if the dead entity belonged to this floor. */
     public boolean onMobDeath(LivingEntity entity, DamageSource source) {
+        if (extras.remove(entity.getUUID()) != null) {
+            baseNames.remove(entity.getUUID());
+            Wilds.onExtraDeath(this, entity, source);
+            run.onKill(this, entity, source, false);
+            return true;
+        }
+        if (entity.getUUID().equals(kiwiId)) {
+            kiwiId = null;
+            Wilds.onKiwiDeath(this);
+        }
         Room room = mobRooms.remove(entity.getUUID());
         if (room == null) return false;
         room.mobs.remove(entity.getUUID());
@@ -977,6 +1087,11 @@ public final class Floor {
             Entity trader = level.getEntity(id);
             if (trader != null) trader.discard();
         }
+        for (UUID id : extras.keySet()) {
+            Mob mob = loaded(id);
+            if (mob != null) mob.discard();
+        }
+        extras.clear();
         mobRooms.clear();
         traders.clear();
     }

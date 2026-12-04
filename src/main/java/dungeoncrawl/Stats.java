@@ -1,6 +1,9 @@
 package dungeoncrawl;
 
 import net.minecraft.ChatFormatting;
+import java.util.List;
+import java.util.ArrayList;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -169,7 +172,68 @@ public final class Stats {
         player.sendSystemMessage(Component.literal(" Mana " + (int) maxMana(d) + " (+" + String.format("%.1f", manaRegen(d)) + "/s) · Explosives "
                 + d.explosivesLevel() + " · Followers " + Fans.compact(d.followers)).withStyle(ChatFormatting.GRAY));
         if (!canSpend && d.unspentPoints() > 0) {
-            player.sendSystemMessage(Component.literal(" Spend points in a start or safe room, from floor 3.").withStyle(ChatFormatting.DARK_GRAY));
+            player.sendSystemMessage(Component.literal(" " + spendHint()).withStyle(ChatFormatting.DARK_GRAY));
         }
+    }
+
+    /** Where to spend points, for players who can't yet. */
+    public static String spendHint() {
+        return "Spend points from floor " + Persona.PICK_FLOOR + " (after picking a race and class), standing in a start or safe room.";
+    }
+
+    private static net.minecraft.world.item.Item iconFor(Stat s) {
+        return switch (s) {
+            case STR -> net.minecraft.world.item.Items.IRON_SWORD;
+            case CON -> net.minecraft.world.item.Items.GOLDEN_APPLE;
+            case DEX -> net.minecraft.world.item.Items.FEATHER;
+            case INT -> net.minecraft.world.item.Items.LAPIS_LAZULI;
+            case CHA -> net.minecraft.world.item.Items.EMERALD;
+        };
+    }
+
+    /**
+     * The stat window: one icon per stat, click to spend. Left-click adds 1 point, right-click adds 5.
+     * Opens from the enchanting table in start and safe rooms, sneak + right-click on the Crawler's Journal,
+     * or /crawl stats. Outside a start or safe room (or before floor 3) it shows why points can't be spent yet.
+     */
+    public static void openWindow(ServerPlayer player) {
+        TableMenu.open(player, "Your stats: click to spend points", () -> {
+            Store.PlayerData d = Store.get(player.getUUID());
+            boolean can = DungeonCrawl.canSpendPoints(player);
+            int points = d.unspentPoints();
+            List<TableMenu.Button> out = new ArrayList<>();
+            for (Stat st : Stat.values()) {
+                String locked = spent(d, st) >= MAX_SPENT ? "Maxed out at " + (BASE + MAX_SPENT) + "."
+                        : points == 0 ? "No points to spend. You get 3 every level."
+                        : !can ? spendHint() : null;
+                ItemStack icon = TableMenu.icon(player, new ItemStack(iconFor(st), Math.max(1, Math.min(64, value(d, st)))),
+                        st.title + ": " + value(d, st), ChatFormatting.AQUA, st.description, java.util.Map.of(), locked,
+                        "add a point (right-click: 5)");
+                // Only the stat's own text: no "When in Main Hand: Attack Damage" lines from the sword or armour icons.
+                icon.set(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY,
+                        net.minecraft.world.item.component.TooltipDisplay.DEFAULT.withHidden(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, true));
+                out.add(new TableMenu.Button(icon, (p, mouse) -> {
+                    Store.PlayerData pd = Store.get(p.getUUID());
+                    if (!DungeonCrawl.canSpendPoints(p)) return spendHint();
+                    int amount = Math.min(mouse == 1 ? 5 : 1, Math.min(pd.unspentPoints(), MAX_SPENT - spent(pd, st)));
+                    if (amount <= 0) return pd.unspentPoints() == 0 ? "No points left to spend." : st.title + " is maxed out.";
+                    String problem = spend(pd, st, amount);
+                    if (problem != null) return problem;
+                    apply(p);
+                    Announcer.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.4f);
+                    p.sendSystemMessage(Component.literal(st.title + " is now " + value(pd, st) + ". " + pd.unspentPoints() + " point"
+                            + (pd.unspentPoints() == 1 ? "" : "s") + " left.").withStyle(ChatFormatting.GREEN), true);
+                    return null;
+                }));
+            }
+            while (out.size() < 8) out.add(TableMenu.Button.info(ItemStack.EMPTY));
+            out.add(TableMenu.Button.info(TableMenu.note(net.minecraft.world.item.Items.EXPERIENCE_BOTTLE,
+                    points + " point" + (points == 1 ? "" : "s") + " to spend",
+                    "Left-click a stat to add 1 point, right-click to add 5.",
+                    can ? "You can spend them now." : spendHint(),
+                    "You get 3 points every level. Points are kept between runs.",
+                    "Mana " + (int) maxMana(d) + " (+" + String.format("%.1f", manaRegen(d)) + "/s), explosives level " + d.explosivesLevel() + ".")));
+            return out;
+        });
     }
 }

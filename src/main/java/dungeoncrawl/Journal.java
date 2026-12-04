@@ -138,6 +138,9 @@ public final class Journal {
         p2.add(heading("Stats"));
         for (Stats.Stat s : Stats.Stat.values()) p2.add(line(s.title + " ", Integer.toString(Stats.value(d, s)), ChatFormatting.DARK_BLUE));
         p2.add(line("Points to spend ", Integer.toString(d.unspentPoints()), ChatFormatting.GOLD));
+        if (d.unspentPoints() > 0) {
+            p2.add(Component.literal("(floor " + Persona.PICK_FLOOR + "+, in a safe room: sneak + right-click this journal, or use the enchanting table)").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        }
         p2.add(line("Max mana ", Integer.toString((int) Stats.maxMana(d)), ChatFormatting.DARK_AQUA));
         p2.add(line("Explosives ", "level " + d.explosivesLevel(), ChatFormatting.DARK_RED));
         p2.add(line("Potions brewed ", Integer.toString(d.potionsBrewed), ChatFormatting.DARK_PURPLE));

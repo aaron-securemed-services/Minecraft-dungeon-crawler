@@ -25,6 +25,7 @@ public final class Store {
         public int level = 1;
         public int xp = 0;
         public int kills = 0;
+        public int huntersKilled = 0;
         public int deaths = 0;
         public int boxesOpened = 0;
         public int roomsCleared = 0;
@@ -154,6 +155,8 @@ public final class Store {
         /** One entry per room, row by row: how many monsters it holds and whether it is done. */
         public List<Integer> planned = new ArrayList<>();
         public List<Boolean> cleared = new ArrayList<>();
+        /** Which rooms the party has found, for the Crawler's Map. */
+        public List<Boolean> seen = new ArrayList<>();
     }
 
     private static final class Root {

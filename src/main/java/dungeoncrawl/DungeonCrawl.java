@@ -161,7 +161,10 @@ public class DungeonCrawl implements ModInitializer {
             if (!world.dimension().equals(DUNGEON) || !entity.entityTags().contains(Floor.MOB_TAG)) return;
             for (String t : entity.entityTags()) {
                 if (!t.startsWith(Floor.GEN_PREFIX)) continue;
-                for (Run r : runs) for (Floor f : r.floors.values()) if (!f.closed && f.genTag.equals(t)) return;
+                for (Run r : runs) for (Floor f : r.floors.values()) if (!f.closed && f.genTag.equals(t)) {
+                    Wilds.onLoad(entity);
+                    return;
+                }
             }
             strays.add(entity);
         });
@@ -226,6 +229,11 @@ public class DungeonCrawl implements ModInitializer {
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
             ItemStack held = player.getItemInHand(hand);
+            if (Journal.isJournal(held) && sp.isShiftKeyDown()) {
+                // Sneak + right-click: the stat window instead of the book.
+                Stats.openWindow(sp);
+                return InteractionResult.SUCCESS;
+            }
             if (Journal.isJournal(held)) {
                 // Rewrite the pages first, then let the game open the book as usual.
                 Journal.refresh(sp, held);
@@ -278,13 +286,20 @@ public class DungeonCrawl implements ModInitializer {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (!(player instanceof ServerPlayer sp) || !level.dimension().equals(DUNGEON)) return InteractionResult.PASS;
             var state = level.getBlockState(hit.getBlockPos());
+            if (state.is(net.minecraft.world.level.block.Blocks.LEVER)) {
+                if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) Wilds.onLever(sp, hit.getBlockPos());
+                return InteractionResult.PASS;
+            }
             boolean barrel = state.is(net.minecraft.world.level.block.Blocks.BARREL);
             boolean stand = state.is(net.minecraft.world.level.block.Blocks.BREWING_STAND);
+            boolean altar = state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE);
             Workshop.Table table = Workshop.Table.byBlock(state);
-            if (!barrel && !stand && table == null) return InteractionResult.PASS;
+            if (!barrel && !stand && !altar && table == null) return InteractionResult.PASS;
             if (runOf(sp.getUUID()) == null) return InteractionResult.FAIL;
             if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
-            if (table != null) {
+            if (altar) {
+                Stats.openWindow(sp);
+            } else if (table != null) {
                 Workshop.showMenu(sp, table);
             } else if (barrel) {
                 Hud.hide(sp);
@@ -300,6 +315,8 @@ public class DungeonCrawl implements ModInitializer {
         // Talking to a trader: move the side panel out of the trade window's way straight away.
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (player instanceof ServerPlayer sp && entity instanceof WanderingTrader && entity.entityTags().contains(Floor.MOB_TAG)) Hud.hide(sp);
+            if (player instanceof ServerPlayer sp && hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                    && Wilds.useOnKiwi(sp, entity, player.getItemInHand(hand))) return InteractionResult.SUCCESS;
             return InteractionResult.PASS;
         });
 
@@ -352,6 +369,7 @@ public class DungeonCrawl implements ModInitializer {
                         .then(Commands.literal("hud").executes(DungeonCrawl::hud))
                         .then(Commands.literal("version").executes(DungeonCrawl::version))
                         .then(Commands.literal("journal").executes(DungeonCrawl::journal))
+                        .then(Commands.literal("map").executes(DungeonCrawl::map))
                         .then(Commands.literal("monsters").executes(DungeonCrawl::monsters))
                         .then(Commands.literal("companion")
                                 .executes(DungeonCrawl::companions)
@@ -473,6 +491,7 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl monsters", "every kind of monster the dungeon knows"},
                 {"/crawl version", "which version of the mod is running"},
                 {"/crawl journal", "get your Crawler's Journal: progress level by level"},
+                {"/crawl map", "get this floor's Crawler's Map: only the rooms you've found"},
                 {"/crawl companion", "add, name, dress and remove your companions"},
                 {"/crawl status", "every crawl in progress"},
         };
@@ -586,6 +605,7 @@ public class DungeonCrawl implements ModInitializer {
         src.sendSuccess(() -> text(" Kills " + d.kills + " · Deaths " + d.deaths + " · Rooms " + d.roomsCleared
                 + " · Deepest " + d.deepestFloor + " · Wins " + d.wins, ChatFormatting.GRAY), false);
         Stats.showSheet(player, canSpendPoints(player));
+        if (src.getPlayer() == player) Stats.openWindow(player);
         List<String> earned = new ArrayList<>();
         for (Achievement a : Achievement.values()) if (d.achievements.contains(a.name())) earned.add(a.title);
         src.sendSuccess(() -> Component.literal("Achievements " + d.achievements.size() + "/" + Achievement.values().length + " (hover to list)")
@@ -669,9 +689,24 @@ public class DungeonCrawl implements ModInitializer {
         for (Store.CompanionDef c : d.companions) {
             src.sendSuccess(() -> text(" " + c.name + " — " + c.type + (c.skin.isEmpty() ? "" : ", skin " + c.skin), ChatFormatting.WHITE), false);
         }
-        src.sendSuccess(() -> text(" /crawl companion add <fighter|cat> <name>", ChatFormatting.GRAY), false);
+        src.sendSuccess(() -> text(" /crawl companion add <fighter|cat|raptor> <name>", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion skin <name> <skin>   (see SKINS.md)", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion remove <name>", ChatFormatting.GRAY), false);
+        return 1;
+    }
+
+    private static int map(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a crawler can carry a map.");
+        Run r = runOf(player.getUUID());
+        Run.Member m = r == null ? null : r.members.get(player.getUUID());
+        Floor f = m == null ? null : r.floors.get(m.floor);
+        if (f == null || f.closed) return fail(ctx, "You need to be on a dungeon floor for a map.");
+        if (Minimap.give(player, f)) {
+            ctx.getSource().sendSuccess(() -> text("Here's the Crawler's Map for floor " + f.number + ". Hold it in your off-hand (press F) to keep it on screen.", ChatFormatting.GRAY), false);
+        } else {
+            ctx.getSource().sendSuccess(() -> text("You already have this floor's map. It fills in as your party finds rooms.", ChatFormatting.GRAY), false);
+        }
         return 1;
     }
 

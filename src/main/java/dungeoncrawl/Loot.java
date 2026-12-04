@@ -286,6 +286,7 @@ public final class Loot {
             Item item = (Item) row[0];
             offers.add(new MerchantOffer(new ItemCost(item), coins((Integer) row[1]), 9999, 0, 0f));
         }
+        offers.add(Wilds.pawnHand());
         return offers;
     }
 
@@ -384,6 +385,7 @@ public final class Loot {
             offers.add(offer(44, ench(world, Items.TRIDENT, Enchantments.LOYALTY, 3)));
         }
         offers.addAll(Bombs.shopOffers(floor));
+        for (MerchantOffer o : Wilds.shopOffers(floor)) offers.add(o);
         // For your personal space in safe rooms
         offers.add(offer(15, Locker.deed(1)));
         offers.add(offer(40, Locker.deed(2)));

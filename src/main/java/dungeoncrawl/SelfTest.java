@@ -50,6 +50,10 @@ final class SelfTest {
             return 0;
         }
         step(2, () -> cmd("crawl party"));
+        if ("wild".equals(System.getenv("DUNGEONCRAWL_SELFTEST"))) {
+            wildOnly();
+            return 1;
+        }
         step(5, () -> {
             check(run() != null && !run().solo && run().maxLives == Run.PARTY_LIVES, "party run started");
             check(p().level().dimension().equals(DungeonCrawl.DUNGEON), "player in dungeon dim");
@@ -59,6 +63,36 @@ final class SelfTest {
             planFloor(1);
         });
         return 1;
+    }
+
+    /** A quick run of just the floor 5 and 6 checks (DUNGEONCRAWL_SELFTEST=wild). */
+    private static void wildOnly() {
+        step(5, () -> run().skipFloor(p()));
+        step(60, () -> run().skipFloor(p()));
+        step(60, () -> {
+            cmd("crawl race ogrekin");
+            cmd("crawl class duelist");
+            run().skipFloor(p());
+        });
+        step(60, () -> run().skipFloor(p()));
+        // Each part queues its own follow-up steps, so the next part is queued only after them.
+        step(80, () -> {
+            seaQuarter(floor());
+            step(40, () -> run().skipFloor(p()));
+            step(80, () -> {
+                huntingGrounds(floor());
+                step(5, () -> tp(floor().bossRoom.center().offset(3, 0, 3)));
+                int[] polls = {0};
+                step(5, () -> {
+                    if (!floor().bossRoom.activated && polls[0]++ < 200) throw new Retry();
+                    kiwiCheck(floor(), floor().bossRoom);
+                    step(5, () -> {
+                        log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
+                        server.halt(false);
+                    });
+                });
+            });
+        });
     }
 
     private static UUID spawnFake(String name) throws ReflectiveOperationException {
@@ -140,6 +174,8 @@ final class SelfTest {
                     "floor " + n + " has " + f.roomCount() + " rooms and " + Floor.clock(f.totalTicks / 20) + " on the clock");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
             if (n == 1) newFeatures(f);
+            if (n == 5) seaQuarter(f);
+            if (n == 6) huntingGrounds(f);
             if (n == 4) {
                 // Stat points are spent in a start or safe room once race and class are picked.
                 Store.PlayerData d = Store.get(id);
@@ -213,6 +249,9 @@ final class SelfTest {
             step(7, () -> {
                 // Chunks around a freshly teleported player take a moment; give the room time to wake up.
                 if (!r.activated && polls[0]++ < 200) {
+                    if (polls[0] == 199) log("DEBUG pos=" + p().blockPosition() + " room=" + (f.roomAt(p().blockPosition()) == r) + " center=" + r.center()
+                            + " here=" + run().playersOnFloor(n, true).size() + " alive=" + p().isAlive() + " ticking=" + f.level.isPositionEntityTicking(r.center())
+                            + " level=" + (p().level() == f.level) + " closed=" + f.closed + " age=" + f.age);
                     throw new Retry();
                 }
                 check(r.activated, "room " + r.type + " activated, mobs=" + r.mobs.size() + " traders=" + f.traders.size());
@@ -225,6 +264,7 @@ final class SelfTest {
                                 + (first.getCustomName() == null ? "none" : first.getCustomName().getString()));
                     }
                 }
+                if (n == 6 && r == f.bossRoom) kiwiCheck(f, r);
                 for (UUID mobId : new ArrayList<>(r.mobs)) {
                     Mob m = f.loaded(mobId);
                     check(m != null, "mob is loaded");
@@ -237,6 +277,10 @@ final class SelfTest {
         }
         step(2, () -> {
             check(f.stairsOpen, "stairs open");
+            if (n == 1) {
+                Minimap.update(f);
+                check(mapPixel(f, f.bossRoom.center().offset(3, 0, 3)) != 0, "guardian room on the map once visited");
+            }
             if (n == 2) {
                 boolean hasMap = false;
                 for (int i = 0; i < p().getInventory().getContainerSize(); i++) {
@@ -305,8 +349,148 @@ final class SelfTest {
         });
     }
 
+    /** Big Tina's fight, ended the peaceful way: the potion on Kiwi. */
+    private static void kiwiCheck(Floor f, Floor.Room r) {
+                // Big Tina's fight, ended the peaceful way: the potion on Kiwi.
+                Mob tina = f.loaded(f.bossId);
+                check(tina != null && tina.entityTags().contains(Wilds.TINA), "Big Tina is the floor 6 guardian");
+                Mob kiwi = f.loaded(f.kiwiId);
+                check(kiwi != null && kiwi.entityTags().contains(Wilds.RAPTOR), "Kiwi, a raptor, is with her");
+                ItemStack potion = Wilds.takeItAllBack();
+                check(potion.get(net.minecraft.core.component.DataComponents.CONSUMABLE) == null, "the potion can't be drunk");
+                p().setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, potion);
+                check(kiwi != null && Wilds.useOnKiwi(p(), kiwi, p().getMainHandItem()), "used the potion on Kiwi");
+                check(f.stairsOpen && r.mobs.isEmpty() && f.loaded(f.bossId) == null, "the show is over: stairs open, room empty");
+                check(Store.get(id).achievements.contains(Achievement.RECITAL.name()), "Encore achievement");
+                long pandas = f.level.getEntitiesOfClass(net.minecraft.world.entity.animal.panda.Panda.class, p().getBoundingBox().inflate(40)).size();
+                check(pandas == 2, "Kiwi and Tina are bears again: " + pandas);
+    }
+
+    /** Floor 5: the flooded Sea Quarter, the submarine's pump lever and the water items. */
+    private static void seaQuarter(Floor f) {
+        int sea = 0;
+        Floor.Room sub = null;
+        for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) {
+            if (r.sea) sea++;
+            if (r.pool == Wilds.SUB) sub = r;
+        }
+        check(sea >= 3 && f.bossRoom.pool == Wilds.ISLAND, "Sea Quarter has " + sea + " rooms, boss on an island");
+        int[][] depth = Wilds.depths(Wilds.ISLAND);
+        BlockPos deep = null;
+        for (int x = 0; x < Floor.ROOM && deep == null; x++) for (int z = 0; z < Floor.ROOM; z++) if (depth[x][z] == 3) { deep = f.bossRoom.min.offset(x, 0, z); break; }
+        check(deep != null && f.level.getBlockState(deep).is(net.minecraft.world.level.block.Blocks.WATER)
+                && f.level.getBlockState(deep.below(2)).is(net.minecraft.world.level.block.Blocks.WATER)
+                && !f.level.getBlockState(deep.below(3)).isAir(), "boss room pool is three deep with a floor");
+        check(f.level.getBlockState(f.bossRoom.center().below()).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN), "stairs pad is on the island");
+        check(sub != null && sub.district, "the submarine is a district room");
+        if (sub != null) {
+            BlockPos lever = Wilds.pumpLever(f, sub);
+            check(f.level.getBlockState(lever).is(net.minecraft.world.level.block.Blocks.LEVER), "pump lever on the submarine");
+            check(Wilds.onLever(p(), lever) && f.drained, "pump lever drains the Sea Quarter");
+            check(f.level.getBlockState(deep).isAir(), "drained pool is empty");
+            check(Wilds.onLever(p(), lever) && !f.drained, "pump lever floods it again");
+            check(f.level.getBlockState(deep).is(net.minecraft.world.level.block.Blocks.WATER), "pool refilled");
+        }
+        boolean scroll = false, belt = false;
+        for (var o : Loot.shopOffers(5, f.level)) {
+            if ("scroll".equals(Wilds.kindOf(o.getResult()))) scroll = true;
+            if ("belt".equals(Wilds.kindOf(o.getResult()))) belt = true;
+        }
+        check(scroll && belt, "Quartermaster sells the water scroll and the belt");
+        check(Alchemy.recipe("water_breathing") != null, "water breathing recipe");
+        check(Wilds.belt().get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS).modifiers().size() == 3, "belt has its modifiers");
+        // A chum bomb lands next to a monster: it forgets its target.
+        Mob shark = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        BlockPos c = f.start.center();
+        shark.snapTo(c.getX() + 3.5, c.getY(), c.getZ() + 0.5, 0, 0);
+        f.tag(shark);
+        f.level.addFreshEntity(shark);
+        shark.setTarget(p());
+        tp(c);
+        p().setYRot(-90f);
+        p().setXRot(60f);
+        p().getInventory().setItem(0, Bombs.item(Bombs.Bomb.CHUM, 1));
+        Bombs.throwBomb(p(), p().getInventory().getItem(0), Bombs.Bomb.CHUM, 5);
+        step(30, () -> {
+            check(shark.getTarget() == null, "chum bomb distracts monsters");
+            shark.discard();
+        });
+    }
+
+    /** Floor 6: raptors that bite, Hunters that hunt, the prize counter, and a raptor companion. */
+    private static void huntingGrounds(Floor f) {
+        check(f.theme.title.equals("The Hunting Grounds") && f.theme.boss == net.minecraft.world.entity.EntityTypes.RAVAGER, "floor 6 is the Hunting Grounds, Big Tina guards it");
+        BlockPos c = f.start.center();
+        // A raptor in the open next to the player bites.
+        Mob raptor = net.minecraft.world.entity.EntityTypes.CHICKEN.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        raptor.snapTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 180, 0);
+        f.tag(raptor);
+        Wilds.makeRaptor(raptor, 6, 2.6);
+        f.level.addFreshEntity(raptor);
+        Mob bait = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        bait.snapTo(c.getX() + 0.5, c.getY(), c.getZ() - 0.9, 0, 0);
+        bait.setNoAi(true);
+        f.level.addFreshEntity(bait);
+        float before = bait.getHealth();
+        raptor.setTarget(bait);
+        boolean shop = false, prize = false;
+        for (var o : Loot.shopOffers(6, f.level)) {
+            if ("takeback".equals(Wilds.kindOf(o.getResult()))) shop = true;
+            if (o.getCostA().is(net.minecraft.world.item.Items.RABBIT_FOOT)) prize = true;
+        }
+        check(shop && prize, "floor 6 Quartermaster sells the potion and runs the prize counter");
+        boolean pawn = false;
+        for (var o : Loot.pawnOffers()) if (o.getCostA().is(net.minecraft.world.item.Items.RABBIT_FOOT)) pawn = true;
+        check(pawn, "Pawnbroker buys Hunter's Hands");
+        check(Companions.add(p(), "raptor", "Mongo") == null, "added a raptor companion");
+        step(60, () -> {
+            check(bait.getHealth() < before, "a raptor bites: health " + before + " -> " + bait.getHealth() + ", raptor at " + raptor.blockPosition() + " target " + raptor.getTarget());
+            raptor.discard();
+            bait.discard();
+            p().setHealth(p().getMaxHealth());
+            var mongo = Companions.entityOf(id, "Mongo", server);
+            check(mongo instanceof net.minecraft.world.entity.animal.chicken.Chicken ch
+                    && Math.abs(ch.getAttributeValue(Attributes.SCALE) - Companions.raptorSize(6)) < 0.01, "Mongo is a raptor, sized for floor 6");
+            Companions.remove(p(), "Mongo");
+            // Skip the grace period: Hunters arrive and come after the crawler (out of the safe room: they don't hunt in there).
+            Floor.Room out = null;
+            for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) if (!r.isHaven() && r != f.bossRoom && out == null) out = r;
+            tp(out.center().offset(3, 0, 3));
+        });
+        step(20, () -> f.age = 7200 - 1);
+        step(3, () -> {
+            check(f.huntersSpawned == 1 && f.extras.size() == 1, "a Hunter arrived after the grace period: " + f.huntersSpawned);
+            UUID hid = f.extras.keySet().iterator().next();
+            Mob h = f.loaded(hid);
+            check(h != null && h.entityTags().contains(Wilds.HUNTER), "Hunter is on the floor");
+            if (h != null) {
+                h.hurtServer(f.level, f.level.damageSources().playerAttack(p()), 1.0e6f);
+            }
+        });
+        step(3, () -> {
+            check(f.extras.isEmpty(), "Hunter gone after its death");
+            boolean hand = false;
+            for (var e : f.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p().getBoundingBox().inflate(150)))
+                if ("hand".equals(Wilds.kindOf(e.getItem()))) hand = true;
+            check(hand, "Hunter dropped its hand");
+            check(Store.get(id).achievements.contains(Achievement.TURNABOUT.name()), "Turnabout achievement");
+        });
+    }
+
+    private static byte mapPixel(Floor f, BlockPos at) {
+        var d = f.level.getMapData(f.mapId);
+        int step = 1 << d.scale;
+        int x = Math.floorDiv(at.getX() - d.centerX, step) + 64, z = Math.floorDiv(at.getZ() - d.centerZ, step) + 64;
+        return d.colors[x + z * 128];
+    }
+
     /** Bombs, recipes, lockers, tomes, side panel and the Pawnbroker, checked on floor 1. */
     private static void newFeatures(Floor f) {
+        // The Crawler's Map: handed out on arrival, showing only what the party has found.
+        check(f.mapId != null && Minimap.has(p(), f), "Crawler's Map handed out");
+        check(f.mapId != null && f.level.getMapData(f.mapId).locked, "map is locked (no real terrain painted)");
+        check(mapPixel(f, f.start.center()) != 0, "start room is on the map");
+        check(mapPixel(f, f.bossRoom.center().offset(3, 0, 3)) == 0, "unexplored guardian room is blank on the map");
         for (var key : Bombs.recipeKeys()) check(server.getRecipeManager().byKey(key).isPresent(), "recipe loaded: " + key.identifier());
         net.minecraft.core.BlockPos c = f.start.center();
         check(f.level.getBlockState(c.offset(0, 0, -4)).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE), "crafting table in the start room");

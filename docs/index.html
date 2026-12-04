@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon Crawl: Beginner's Guide</title>
+<meta name="description" content="How to install and play Dungeon Crawl, a co-op dungeon mod for Minecraft Java 26.3.">
+<style>
+  :root {
+    --bg: #faf8f4; --panel: #ffffff; --ink: #1f1d1a; --muted: #5d5850; --line: #e4ded3;
+    --accent: #7b3fbf; --accent-soft: #f1e9fb; --good: #2e7d32; --warn: #b3261e; --code: #f3efe8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16151a; --panel: #1f1e24; --ink: #ece9f1; --muted: #a9a3b3; --line: #34323b;
+      --accent: #c49af5; --accent-soft: #2b2338; --good: #81c784; --warn: #ef9a9a; --code: #2a2830;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16151a; --panel: #1f1e24; --ink: #ece9f1; --muted: #a9a3b3; --line: #34323b;
+    --accent: #c49af5; --accent-soft: #2b2338; --good: #81c784; --warn: #ef9a9a; --code: #2a2830;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  header.hero { padding: 56px 16px 40px; text-align: center; border-bottom: 1px solid var(--line); }
+  header.hero h1 { margin: 0 0 8px; font-size: clamp(32px, 6vw, 52px); letter-spacing: -0.02em; }
+  header.hero p { margin: 0 auto; max-width: 640px; color: var(--muted); font-size: 19px; }
+  .pill { display: inline-block; margin-top: 18px; padding: 6px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 14px; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; padding: 10px 16px; }
+  nav.toc a { margin-right: 18px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 15px; }
+  nav.toc a:hover { color: var(--accent); }
+  main { max-width: 860px; margin: 0 auto; padding: 8px 16px 80px; }
+  section { padding-top: 36px; }
+  h2 { font-size: 28px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h3 { font-size: 20px; margin: 24px 0 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 16px 0; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 18px 52px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--bg); font-weight: 700; display: grid; place-items: center; }
+  code, kbd { font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); padding: 2px 6px; border-radius: 6px; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .table-wrap { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .tip { border-left: 4px solid var(--good); }
+  .warn { border-left: 4px solid var(--warn); }
+  .muted { color: var(--muted); }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 700; margin: 6px 8px 0 0; }
+  .btn.alt { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 30px 16px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>Dungeon Crawl</h1>
+  <p>A co-op dungeon for Minecraft Java. Eighteen floors of monsters, a timer counting down on every floor, and a sarcastic announcer who's enjoying your suffering far too much.</p>
+  <span class="pill">Beginner's guide · Minecraft Java 26.3 · Mac and Windows</span>
+  <div style="margin-top:22px">
+    <a class="btn" href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.10.0.jar">Download the mod (0.10.0)</a>
+    <a class="btn alt" href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler">See it on GitHub</a>
+  </div>
+</header>
+
+<nav class="toc">
+  <a href="#install">Install</a><a href="#first">First crawl</a><a href="#screen">The screen</a><a href="#points">Spend points</a>
+  <a href="#floors">Floors</a><a href="#wild">Floors 5 &amp; 6</a><a href="#friends">With friends</a><a href="#tips">Tips</a><a href="#more">More</a>
+</nav>
+
+<main>
+<section id="install">
+  <h2>1. Install it (once, about 15 minutes)</h2>
+  <p>You need <b>Minecraft: Java Edition</b> (the computer version from the Minecraft Launcher, not console or phone).</p>
+  <ol class="steps">
+    <li><b>Mac only: install Java.</b> Apple menu → About This Mac tells you if it's an Apple chip or Intel. Get the <b>JRE 25 .pkg</b> from
+      <a href="https://adoptium.net/temurin/releases/">adoptium.net</a> (<i>aarch64</i> for Apple chips, <i>x64</i> for Intel) and run it. Windows can skip this.</li>
+    <li><b>Install Fabric.</b> Open the Minecraft Launcher once and close it. Download the installer from <a href="https://fabricmc.net/use/installer/">fabricmc.net</a>
+      (Windows: <i>Download for Windows</i>; Mac: <i>Download universal jar</i>). Open it, pick <b>Client</b>, <b>Minecraft 26.3</b>, click <b>Install</b>.
+      <div class="muted">Mac won't open it? System Settings → Privacy &amp; Security → <b>Open Anyway</b>.</div></li>
+    <li><b>Download two files.</b> <a href="https://modrinth.com/mod/fabric-api">Fabric API</a> (Versions tab, game version 26.3, the file ending in <code>+26.3.jar</code>)
+      and <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.10.0.jar">Dungeon Crawl</a>.</li>
+    <li><b>Put both in the <code>mods</code> folder.</b>
+      Mac: in Finder press <kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>G</kbd> and paste <code>~/Library/Application Support/minecraft</code>.
+      Windows: <kbd>Win</kbd>+<kbd>R</kbd> and paste <code>%appdata%\.minecraft</code>. Open (or create) the <code>mods</code> folder and drop the two files in.</li>
+    <li><b>Play with Fabric.</b> In the launcher, pick <b>fabric-loader-26.3</b> next to the green Play button. The title screen should say <i>Minecraft 26.3 (Modded)</i>.</li>
+    <li><b>Make a world:</b> Survival, Normal difficulty (not Peaceful), <b>Allow Commands: On</b>. Press <kbd>T</kbd>, type <code>/crawl</code>. A purple Dungeon Crawl menu means it works.</li>
+  </ol>
+  <div class="card warn"><b>Seeing "Unknown command"?</b> You started the wrong launcher profile. Pick <b>fabric-loader-26.3</b>, not "Latest release".</div>
+</section>
+
+<section id="first">
+  <h2>2. Your first crawl</h2>
+  <p>Press <kbd>T</kbd> and type <code>/crawl solo</code> to go in alone (5 lives), or <code>/crawl party</code> to take everyone online (3 lives each).</p>
+  <div class="card">
+    <h3 style="margin-top:0">Every floor works the same way</h3>
+    <ol>
+      <li><b>Explore.</b> You start in a safe room. Corridors lead to other rooms.</li>
+      <li><b>Fight.</b> Walking into a room wakes its monsters. Kill them all to clear it and earn emeralds, XP and loot.</li>
+      <li><b>Find the guardian.</b> A big named boss, usually in the room farthest from the start. Its red health bar shows at the top.</li>
+      <li><b>Take the stairs.</b> Kill it and the 3×3 pad under it starts glowing. Stand on it to go down.</li>
+    </ol>
+    <p class="muted" style="margin-bottom:0">You only <i>have</i> to kill the guardian. Clearing rooms makes you stronger but costs time.</p>
+  </div>
+  <div class="card warn"><b>Watch the timer.</b> The bar at the top counts down. When it hits zero the floor collapses and everyone still on it is out. Floor 1 gives you about 40 minutes; the deepest floors give hours.</div>
+  <h3>Before you leave the start room</h3>
+  <ul>
+    <li>Right-click your <b>Bronze box</b> (you earn one just for showing up).</li>
+    <li>Talk to the <b>Quartermaster</b> (right-click him) to buy food and gear with emeralds. A <b>shield</b> is the best early buy.</li>
+    <li>The <b>Pawnbroker</b> buys gear you don't need.</li>
+  </ul>
+</section>
+
+<section id="screen">
+  <h2>3. Reading the screen</h2>
+  <div class="table-wrap"><table>
+    <tr><th>What you see</th><th>What it means</th></tr>
+    <tr><td>Bar at the top</td><td>Floor number, theme and the collapse timer. A second, red bar is the guardian's health.</td></tr>
+    <tr><td>Panel on the right</td><td>Your lives, level, mana, followers, monsters left and what you're holding. <code>/crawl hud</code> hides it.</td></tr>
+    <tr><td>Names with ■■■■ bars</td><td>A monster's health. Gold names are elites; glowing ones are district bosses that drop a map to the stairs.</td></tr>
+    <tr><td>Green XP bar</td><td>Your mana for spells, once you have a class.</td></tr>
+    <tr><td>Crawler's Map</td><td>Only shows rooms your party has been in. Hold it in your off-hand (press <kbd>F</kbd>) as a minimap. Red: monsters, green: cleared, light blue: safe, purple: guardian. Lost it? <code>/crawl map</code>.</td></tr>
+    <tr><td>"Points N · enchanting table"</td><td>You have stat points to spend. See the next section.</td></tr>
+  </table></div>
+  <figure><img src="screens/minimap.jpg" alt="The Crawler's Map held in hand: only three rooms are drawn, the rest is blank" loading="lazy"><figcaption>The Crawler's Map early on floor 6: the start room (with your arrow), one monster room and the guardian's room. Everything else stays blank until someone goes there.</figcaption></figure>
+</section>
+
+<section id="points">
+  <h2>4. Spend your points with the mouse</h2>
+  <p>Every level gives you <b>3 stat points</b>. You can spend them from <b>floor 3</b>, once you've picked a race and a class, while you're in a <b>start or safe room</b>.</p>
+  <div class="grid2">
+    <div class="card"><b>Click the enchanting table</b> in any safe room (it's in the corner). A window opens with your five stats.</div>
+    <div class="card"><b>Or sneak + right-click your journal</b> (hold <kbd>Shift</kbd> and right-click the Crawler's Journal).</div>
+  </div>
+  <div class="card tip">In the window, <b>left-click</b> a stat to add 1 point, <b>right-click</b> to add 5. Hover a stat to see exactly what it does.</div>
+  <figure><img src="screens/stat_window.jpg" alt="The stat window: five stat icons you click to spend points" loading="lazy"><figcaption>The stat window. Click a stat to raise it.</figcaption></figure>
+  <div class="table-wrap"><table>
+    <tr><th>Stat</th><th>What it does</th></tr>
+    <tr><td>Strength</td><td>Hit harder.</td></tr>
+    <tr><td>Intelligence</td><td>More mana and stronger spells.</td></tr>
+    <tr><td>Dexterity</td><td>Move and swing faster.</td></tr>
+    <tr><td>Constitution</td><td>More health.</td></tr>
+    <tr><td>Charisma</td><td>The audience loves you: more followers.</td></tr>
+  </table></div>
+</section>
+
+<section id="floors">
+  <h2>5. The eighteen floors</h2>
+  <p>Each floor has its own look, monsters and guardian, and they get much bigger as you go: 16 rooms on floor 1, 144 on floor 18.
+    On <b>floor 3</b> you pick a <b>race</b> (changes your size and stats) and a <b>class</b> (gives you a spell and starting gear).</p>
+  <figure><img src="floors/floors_01-09.jpg" alt="Floors 1 to 9" loading="lazy"><figcaption>Floors 1 to 9</figcaption></figure>
+  <figure><img src="floors/floors_10-18.jpg" alt="Floors 10 to 18" loading="lazy"><figcaption>Floors 10 to 18</figcaption></figure>
+  <figure><img src="floors/floor_sizes_from_above.jpg" alt="How big the floors get, seen from above" loading="lazy"><figcaption>How big they get, seen from above</figcaption></figure>
+</section>
+
+<section id="wild">
+  <h2>6. Floors 5 and 6: water and dinosaurs</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">Floor 5: the Sea Quarter</h3>
+      <p>One quarter of the floor is flooded, with sharks, puffers and drowned. Buy a <b>Scroll of Water Breathing</b> or a <b>Belt of Buoyancy</b> first.</p>
+      <p>A sunken <b>submarine</b> has a pump lever: pull it to drain the whole quarter. The guardian is <b>Lusca</b>, a giant brood mother who keeps having pups.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Floor 6: the Hunting Grounds</h3>
+      <p><b>Raptors</b> hunt in packs and pounce. After 5 minutes, <b>Hunters</b> arrive and track you room by room. Hide in a safe room or fight back. Each Hunter drops a <b>hand</b>: trade 3 for a prize box.</p>
+      <p>The guardian is <b>Big Tina</b>. Her song pulls you in, so break line of sight. Or use the <b>I Take It All Back</b> potion on Kiwi to end the fight without a kill.</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <figure><img src="screens/sea_quarter.jpg" alt="A flooded room on floor 5" loading="lazy"><figcaption>A flooded room in the Sea Quarter</figcaption></figure>
+    <figure><img src="screens/submarine.jpg" alt="The sunken submarine" loading="lazy"><figcaption>The submarine and its pump lever</figcaption></figure>
+    <figure><img src="screens/raptors.jpg" alt="A raptor pack on floor 6" loading="lazy"><figcaption>A raptor pack</figcaption></figure>
+    <figure><img src="screens/big_tina.jpg" alt="Big Tina and Kiwi" loading="lazy"><figcaption>Big Tina and Kiwi</figcaption></figure>
+  </div>
+  <p class="muted">Raptor nests and flooded vaults also turn up as rare event rooms on floors 7 to 18. And from floor 2 you can have your own raptor: <code>/crawl companion add raptor Mongo</code>. It grows every floor.</p>
+</section>
+
+<section id="friends">
+  <h2>7. Playing with friends</h2>
+  <ol>
+    <li>Every computer installs the same mod files (copy the two <code>.jar</code> files from the host's <code>mods</code> folder).</li>
+    <li>The host opens the world, presses <kbd>Esc</kbd> → <b>Open to LAN</b> → Allow Commands on → <b>Start LAN World</b>. Click <b>Allow</b> if the computer asks about network access.</li>
+    <li>Everyone else: <b>Multiplayer</b>, and the LAN world shows up at the bottom of the list.</li>
+    <li>Once everyone's in, someone types <code>/crawl party</code>.</li>
+  </ol>
+  <p class="muted">Macs and Windows PCs can play together. Each player needs their own Minecraft account.</p>
+</section>
+
+<section id="tips">
+  <h2>8. Ten tips that keep you alive</h2>
+  <ol>
+    <li><b>Fight in the doorway</b> so monsters come at you one or two at a time.</li>
+    <li><b>Hide behind pillars</b> from skeletons and crossbows.</li>
+    <li><b>Run back to a safe room</b> to heal. Monsters can't follow you in.</li>
+    <li><b>Keep eating.</b> You only heal naturally on a full food bar.</li>
+    <li><b>Hold right-click with a shield</b> in your off-hand (press <kbd>F</kbd> to move it there) to block.</li>
+    <li><b>Kill the guardian's helpers first.</b></li>
+    <li><b>Clear treasure rooms.</b> Everyone gets a loot box.</li>
+    <li><b>Kill district bosses.</b> They drop a compass that points to the stairs.</li>
+    <li><b>Under 15 minutes left?</b> Stop clearing rooms and go for the guardian.</li>
+    <li><b>Losing still helps.</b> Your levels carry over, so each attempt is a little easier.</li>
+  </ol>
+</section>
+
+<section id="more">
+  <h2>9. Commands you'll actually use</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Type this</th><th>What happens</th></tr>
+    <tr><td><code>/crawl solo</code></td><td>Start alone</td></tr>
+    <tr><td><code>/crawl party</code></td><td>Start with everyone online</td></tr>
+    <tr><td><code>/crawl join</code></td><td>Join a party already crawling</td></tr>
+    <tr><td><code>/crawl leave</code></td><td>Walk out, back to where you were</td></tr>
+    <tr><td><code>/crawl stats</code></td><td>Your stats, with the click-to-spend window</td></tr>
+    <tr><td><code>/crawl choose</code></td><td>Race and class menu (floor 3+)</td></tr>
+    <tr><td><code>/crawl map</code></td><td>Get this floor's map back</td></tr>
+    <tr><td><code>/crawl journal</code></td><td>Get your Crawler's Journal back</td></tr>
+    <tr><td><code>/crawl companion</code></td><td>Add a fighter, a cat or a raptor who fights beside you</td></tr>
+  </table></div>
+  <div class="card">
+    <b>Want everything?</b>
+    <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/blob/main/HOW_TO_PLAY.md">The full rules (HOW_TO_PLAY.md)</a> ·
+    <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/blob/main/CHEATSHEET.md">Cheat sheet: every item, spell and monster</a> ·
+    <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/blob/main/README.md">README</a>
+  </div>
+</section>
+</main>
+
+<footer>Dungeon Crawl is a fan-made Fabric mod for Minecraft Java Edition. Not affiliated with Mojang or Microsoft.</footer>
+</body>
+</html>
