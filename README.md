@@ -9,7 +9,21 @@ generated maze of rooms full of monsters, with a countdown running. Find the flo
 it, and get down the stairwell before the floor collapses, while a smug announcer called the
 Overseer comments on your performance.
 
+> **New here? Read the [Beginner's Guide](https://aaron-securemed-services.github.io/Minecraft-dungeon-crawler/)**: how to
+> install it, your first crawl, and how to survive, on one easy page. (Same guide in the repo:
+> [docs/index.html](docs/index.html).)
+
 ## What's in it
+
+- **New in 0.10.0: floors 5 and 6 from the books.** Floor 5's **Sea Quarter** is flooded, with a
+  sunken submarine whose pump lever drains it, and **Lusca** the brood mother as its guardian.
+  Floor 6 is **the Hunting Grounds**: raptor packs, **Hunters** who track you through the maze
+  after a grace period (bring back their hands for the prize counter), and **Big Tina**, whose
+  Recital pulls you in, unless you end the fight with a potion on Kiwi. Flooded vaults and
+  raptor nests turn up as event rooms deeper down, and you can bring a **raptor companion** that
+  grows every floor.
+- **Spend stat points with the mouse**: click the enchanting table in any safe room (or sneak +
+  right-click your journal) and click a stat.
 
 - **18 floors, each with its own theme**, modelled on the floors in the books: the Training
   Tunnels, the Red Sun City, the Rail Yards, the Four Quarters, the Overgrown City, the Glass Maze,
@@ -51,7 +65,7 @@ Overseer comments on your performance.
 - **Safe-room tables**: buy a Sapper's Table (bombs, stronger blasts), an Armorer's Table (repair
   and enchant your gear), a Kitchen (buff meals from monster drops) and an Alchemy Table. Each
   levels up with every floor you clear.
-- **Companions**: bring up to two companions, a fighter and/or a spell-casting cat. Name them and
+- **Companions**: bring up to two companions: a fighter, a spell-casting cat or a raptor. Name them and
   give them any skin ([SKINS.md](SKINS.md)).
 - **Crawler's Journal**: a book with your progress level by level and floor by floor.
 - **Custom monsters**: goblins, sappers, shamblers, clockwork knights and more, defined in simple
@@ -114,7 +128,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.9.0.jar`](downloads/dungeon-crawl-0.9.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.10.0.jar`](downloads/dungeon-crawl-0.10.0.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -172,7 +186,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.9.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.10.0.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's

@@ -770,7 +770,8 @@ public final class Floor {
         return room.center();
     }
 
-    enum Kind { NORMAL, ELITE, DISTRICT, GUARDIAN }
+    /** EXTRA: an ordinary monster of exactly the type asked for (never swapped for a custom one, never elite). */
+    enum Kind { NORMAL, ELITE, DISTRICT, GUARDIAN, EXTRA }
 
     static final List<String> ELITE_TITLES = List.of("Swift", "Armored", "Hulking", "Frenzied");
     static final List<String> DISTRICT_NAMES = List.of("Gristle the Mean", "Old Mother Rot", "Spindleshanks", "Captain Bunions",
@@ -878,7 +879,7 @@ public final class Floor {
 
     /** One more ordinary monster in a room that is already awake (Kiwi, for instance). */
     Mob spawnExtraInRoom(Room room, EntityType<? extends Mob> type, ServerPlayer trigger) {
-        return spawnMob(room, type, trigger, false, Math.max(1, run.aliveCount()), Kind.NORMAL);
+        return spawnMob(room, type, trigger, false, Math.max(1, run.aliveCount()), Kind.EXTRA);
     }
 
     /** Big Tina's fight ends without a kill: everything in her room leaves, the stairs open, and everyone is rewarded. */
@@ -891,6 +892,7 @@ public final class Floor {
                 if (id.equals(kiwiId)) at.v = mob.position();
                 mob.discard();
             }
+            monstersKilled++;
             mobRooms.remove(id);
             baseNames.remove(id);
             elites.remove(id);

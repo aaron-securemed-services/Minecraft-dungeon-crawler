@@ -687,7 +687,7 @@ public class DungeonCrawl implements ModInitializer {
         for (Store.CompanionDef c : d.companions) {
             src.sendSuccess(() -> text(" " + c.name + " — " + c.type + (c.skin.isEmpty() ? "" : ", skin " + c.skin), ChatFormatting.WHITE), false);
         }
-        src.sendSuccess(() -> text(" /crawl companion add <fighter|cat> <name>", ChatFormatting.GRAY), false);
+        src.sendSuccess(() -> text(" /crawl companion add <fighter|cat|raptor> <name>", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion skin <name> <skin>   (see SKINS.md)", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion remove <name>", ChatFormatting.GRAY), false);
         return 1;

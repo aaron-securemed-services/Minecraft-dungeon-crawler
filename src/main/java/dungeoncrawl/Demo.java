@@ -83,6 +83,10 @@ final class Demo {
             p().addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 0, false, false));
             cmd("crawl solo");
         });
+        if ("wild".equals(System.getenv("DUNGEONCRAWL_DEMO"))) {
+            wildTour();
+            return;
+        }
         // Floor tour: every theme from inside a monster room, and a few floors from above to show their size.
         for (int n = 1; n <= Run.FINAL_FLOOR; n++) {
             final int number = n;
@@ -133,6 +137,97 @@ final class Demo {
                 });
             }
         }
+        step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
+    }
+
+    /** Freezes every monster on the floor where it stands. */
+    private static void freeze() {
+        for (UUID m : floor().mobRooms.keySet()) {
+            Mob mob = floor().loaded(m);
+            if (mob != null) mob.setNoAi(true);
+        }
+    }
+
+    private static Floor.Room nearest(java.util.function.Predicate<Floor.Room> which) {
+        Floor f = floor();
+        Floor.Room best = null;
+        for (Floor.Room[] row : f.rooms) {
+            for (Floor.Room r : row) {
+                if (!which.test(r)) continue;
+                if (best == null || r.center().distSqr(f.start.center()) < best.center().distSqr(f.start.center())) best = r;
+            }
+        }
+        return best;
+    }
+
+    /** Walks into a room (so it wakes up), then floats up to a corner for a view over it. */
+    private static void roomShot(java.util.function.Predicate<Floor.Room> which, String name, boolean hideHud) {
+        Floor.Room[] room = new Floor.Room[1];
+        step(5, () -> {
+            room[0] = nearest(which);
+            BlockPos c = room[0].center();
+            look(new Vec3(c.getX() - 6.5, c.getY(), c.getZ() + 0.5), -90f, 0f);
+        });
+        step(60, () -> {
+            freeze();
+            p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            BlockPos c = room[0].center();
+            look(new Vec3(c.getX() - 6.5, c.getY() + 3.5, c.getZ() - 6.5), -45f, 28f);
+            if (hideHud) DungeonCrawl.LOG.info("DEMO KEY F1");
+        });
+        step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", name));
+        step(60, () -> {
+            if (hideHud) DungeonCrawl.LOG.info("DEMO KEY F1");
+            p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+            BlockPos c = floor().start.center();
+            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5), 0f, 0f);
+        });
+    }
+
+    /** Screenshots of 0.10.0: the stat window, floor 5's Sea Quarter and floor 6's Hunting Grounds. */
+    private static void wildTour() {
+        step(5, () -> run().skipFloor(p()));
+        step(80, () -> run().skipFloor(p()));
+        step(120, () -> {
+            cmd("crawl race ogrekin");
+            cmd("crawl class duelist");
+            run().addXp(p(), 4000);
+            BlockPos c = floor().start.center();
+            look(new Vec3(c.getX() - 3.5, c.getY(), c.getZ() - 2.5), 135f, 30f);
+        });
+        step(60, () -> Stats.openWindow(p()));
+        step(20, () -> DungeonCrawl.LOG.info("DEMO MOUSE 0 0 1"));
+        step(60, () -> DungeonCrawl.LOG.info("DEMO SHOT stat_window"));
+        step(60, () -> {
+            DungeonCrawl.LOG.info("DEMO MOUSE -1 0 1");
+            p().closeContainer();
+        });
+        step(5, () -> run().skipFloor(p()));
+        step(80, () -> run().skipFloor(p()));
+        step(120, () -> {});
+        roomShot(r -> r.sea && r.pool == Wilds.DEEP || r.sea && r.pool == Wilds.ISLAND && r != floor().bossRoom, "sea_quarter", true);
+        roomShot(r -> r.pool == Wilds.SUB, "submarine", true);
+        roomShot(r -> r == floor().bossRoom, "lusca", true);
+        step(5, () -> run().skipFloor(p()));
+        step(120, () -> {});
+        roomShot(r -> r.type == Floor.RoomType.MONSTER, "raptors", true);
+        step(5, () -> {
+            BlockPos c = floor().bossRoom.center();
+            look(new Vec3(c.getX() - 6.5, c.getY(), c.getZ() + 0.5), -90f, 0f);
+        });
+        step(60, () -> {
+            freeze();
+            // No Recital during the picture: the dizziness would warp it.
+            Mob tina = floor().loaded(floor().bossId);
+            if (tina != null) tina.removeTag(Wilds.TINA);
+            p().removeEffect(MobEffects.NAUSEA);
+            p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            BlockPos c = floor().bossRoom.center();
+            look(new Vec3(c.getX() - 7.0, c.getY() + 2.5, c.getZ() + 0.5), -90f, 15f);
+            DungeonCrawl.LOG.info("DEMO KEY F1");
+        });
+        step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT big_tina"));
+        step(40, () -> DungeonCrawl.LOG.info("DEMO KEY F1"));
         step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
     }
 

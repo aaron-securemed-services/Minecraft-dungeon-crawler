@@ -467,6 +467,7 @@ final class Wilds {
                 f.baseNames.put(kiwi.getUUID(), Component.literal("Kiwi, the Pack Mother").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
                 f.updateHealthName(kiwi);
                 f.kiwiId = kiwi.getUUID();
+                f.totalMonsters++;
             }
             Announcer.say(f.run.playersOnFloor(f.number, false), "Big Tina takes the stage, with Kiwi, her pack mother, at her side. When she sings The Recital you'll want to join in. Get behind something. Rumour says a certain potion would end the show early.");
         } else if (isSeaFloor(f)) {

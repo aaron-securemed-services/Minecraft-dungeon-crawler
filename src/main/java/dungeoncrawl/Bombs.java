@@ -275,15 +275,18 @@ public final class Bombs {
                         it.remove();
                         continue;
                     }
+                    if (b.bomb == Bomb.CHUM) {
+                        // Every tick, or monsters would pick their target again between checks.
+                        for (Mob m : monsters(level, b.pos, 10.0)) {
+                            m.setTarget(null);
+                            if (b.lingering % 10 == 0) m.getNavigation().moveTo(b.pos.x, b.pos.y, b.pos.z, 1.2);
+                        }
+                    }
                     if (b.lingering % 5 != 0) continue;
                     double r = b.bomb == Bomb.SMOKE ? 4.0 : b.bomb == Bomb.CHUM ? 10.0 : 3.5;
                     if (b.bomb == Bomb.CHUM) {
                         level.sendParticles(ParticleTypes.FALLING_LAVA, b.pos.x, b.pos.y + 0.6, b.pos.z, 6, 0.6, 0.3, 0.6, 0);
                         level.sendParticles(ParticleTypes.BUBBLE, b.pos.x, b.pos.y + 0.4, b.pos.z, 8, 0.8, 0.3, 0.8, 0.02);
-                        for (Mob m : monsters(level, b.pos, r)) {
-                            m.setTarget(null);
-                            m.getNavigation().moveTo(b.pos.x, b.pos.y, b.pos.z, 1.2);
-                        }
                     } else if (b.bomb == Bomb.SMOKE) {
                         level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, b.pos.x, b.pos.y + 0.5, b.pos.z, 12, r * 0.6, 0.8, r * 0.6, 0.005);
                         for (Mob m : monsters(level, b.pos, r)) {
