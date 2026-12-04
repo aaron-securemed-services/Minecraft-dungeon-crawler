@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:rotten_flesh",
+    "minecraft:gunpowder",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "minecraft:snowball",
+    "count": 2,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Chum Bomb",
+        "italic": false,
+        "bold": true,
+        "color": "#C0504D"
+      },
+      "minecraft:item_model": "minecraft:cod",
+      "minecraft:custom_data": {
+        "dungeoncrawl_bomb": "CHUM"
+      }
+    }
+  }
+}

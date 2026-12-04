@@ -58,6 +58,7 @@ public final class Alchemy {
             new Recipe("strength", "Strength", parts(Items.BONE, 4), potion(Potions.STRENGTH, false), "More melee damage for 3 minutes"),
             new Recipe("night_vision", "Night Vision", parts(Items.SPIDER_EYE, 1, Items.COAL, 1), potion(Potions.NIGHT_VISION, false), "See in the dark for 3 minutes"),
             new Recipe("fire_resistance", "Fire Resistance", parts(Items.BLAZE_POWDER, 1, Items.COAL, 1), potion(Potions.FIRE_RESISTANCE, false), "Immune to fire for 3 minutes"),
+            new Recipe("water_breathing", "Water Breathing", parts(Items.PUFFERFISH, 1, Items.STRING, 1), potion(Potions.WATER_BREATHING, false), "Breathe underwater for 3 minutes"),
             new Recipe("mana", "Mana Draught", parts(Items.STRING, 2, Items.SPIDER_EYE, 1), Alchemy::manaDraught, "Refills 15 mana when you drink it"));
 
     public static Recipe recipe(String id) {

@@ -161,7 +161,10 @@ public class DungeonCrawl implements ModInitializer {
             if (!world.dimension().equals(DUNGEON) || !entity.entityTags().contains(Floor.MOB_TAG)) return;
             for (String t : entity.entityTags()) {
                 if (!t.startsWith(Floor.GEN_PREFIX)) continue;
-                for (Run r : runs) for (Floor f : r.floors.values()) if (!f.closed && f.genTag.equals(t)) return;
+                for (Run r : runs) for (Floor f : r.floors.values()) if (!f.closed && f.genTag.equals(t)) {
+                    Wilds.onLoad(entity);
+                    return;
+                }
             }
             strays.add(entity);
         });
@@ -283,6 +286,10 @@ public class DungeonCrawl implements ModInitializer {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (!(player instanceof ServerPlayer sp) || !level.dimension().equals(DUNGEON)) return InteractionResult.PASS;
             var state = level.getBlockState(hit.getBlockPos());
+            if (state.is(net.minecraft.world.level.block.Blocks.LEVER)) {
+                if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) Wilds.onLever(sp, hit.getBlockPos());
+                return InteractionResult.PASS;
+            }
             boolean barrel = state.is(net.minecraft.world.level.block.Blocks.BARREL);
             boolean stand = state.is(net.minecraft.world.level.block.Blocks.BREWING_STAND);
             boolean altar = state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE);
@@ -308,6 +315,8 @@ public class DungeonCrawl implements ModInitializer {
         // Talking to a trader: move the side panel out of the trade window's way straight away.
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (player instanceof ServerPlayer sp && entity instanceof WanderingTrader && entity.entityTags().contains(Floor.MOB_TAG)) Hud.hide(sp);
+            if (player instanceof ServerPlayer sp && hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                    && Wilds.useOnKiwi(sp, entity, player.getItemInHand(hand))) return InteractionResult.SUCCESS;
             return InteractionResult.PASS;
         });
 

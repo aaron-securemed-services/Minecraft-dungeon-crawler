@@ -33,6 +33,9 @@ public enum Achievement {
     DISTRICT("Under New Management", "You killed a district boss. The neighbourhood is yours now. It's a terrible neighbourhood.", Loot.Tier.SILVER),
     FAMOUS("Internet Famous", "A thousand people are watching you. Wave. No, not with that hand.", Loot.Tier.GOLD),
     SPONSORED("Brought To You By", "Someone with money has decided you're worth backing. Their accountant disagrees.", Loot.Tier.GOLD),
+    TURNABOUT("Turnabout", "You killed a Hunter on the Hunting Grounds. They paid for the licence; you got the hand.", Loot.Tier.SILVER),
+    RECITAL("Encore", "You ended Big Tina's show with a potion instead of a sword. Kiwi says thank you. Kiwi is a bear now.", Loot.Tier.GOLD),
+    BILGE_RAT("Bilge Rat", "You pulled the Akula's pump lever. Somewhere, every fish in the Sea Quarter is filing a complaint.", Loot.Tier.BRONZE),
     CHAMPION("Dungeon Champion", "You cleared the final floor. I am not crying. I do not have the hardware.", Loot.Tier.CELESTIAL);
 
     public final String title;

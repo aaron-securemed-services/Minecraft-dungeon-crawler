@@ -52,7 +52,8 @@ public final class Bombs {
         SMOKE("Smoke Curtain", "firework_star", 0xB0B7C3, "Throw it. Makes a cloud for 8 seconds: monsters inside can't see you, slow down and lose track of you."),
         FIRE_JUG("Fire Jug", "honey_bottle", 0xFF5722, "Throw it. A small blast, then the ground burns for a few seconds and sets monsters on fire."),
         STICKY("Sticky Lobber", "slime_ball", 0x8BC34A, "Throw it at a monster. It sticks, and 2 seconds later it blows up on them."),
-        FUSE_STICK("Fuse Stick", "tnt", 0xE53935, "Throw it and get back. After a 3-second fuse it makes a big blast (5 blocks). It can hurt you too.");
+        FUSE_STICK("Fuse Stick", "tnt", 0xE53935, "Throw it and get back. After a 3-second fuse it makes a big blast (5 blocks). It can hurt you too."),
+        CHUM("Chum Bomb", "cod", 0xC0504D, "Throw it. A cloud of bait: for 8 seconds every monster within 10 blocks forgets you and goes for the bait. Sharks love it.");
 
         public final String title;
         final String model;
@@ -104,7 +105,7 @@ public final class Bombs {
 
     // ---------------------------------------------------------------- parts, recipes and shop
 
-    public static final List<String> RECIPES = List.of("lobber_bomb", "smoke_curtain", "fire_jug", "sticky_lobber", "fuse_stick");
+    public static final List<String> RECIPES = List.of("lobber_bomb", "smoke_curtain", "fire_jug", "sticky_lobber", "fuse_stick", "chum_bomb");
 
     public static List<ResourceKey<Recipe<?>>> recipeKeys() {
         List<ResourceKey<Recipe<?>>> keys = new ArrayList<>();
@@ -142,6 +143,7 @@ public final class Bombs {
         if (floor >= 3) offers.add(offer(6, item(Bomb.FIRE_JUG, 1)));
         if (floor >= 5) offers.add(offer(8, item(Bomb.STICKY, 1)));
         if (floor >= 7) offers.add(offer(12, item(Bomb.FUSE_STICK, 1)));
+        if (floor >= 4) offers.add(offer(5, item(Bomb.CHUM, 2)));
         return offers;
     }
 
@@ -224,7 +226,7 @@ public final class Bombs {
                             blast(level, thrower, b, 3.0, 6);
                             it.remove();
                         }
-                        case SMOKE -> {
+                        case SMOKE, CHUM -> {
                             b.stage = 2;
                             b.lingering = 160;
                             level.playSound(null, net.minecraft.core.BlockPos.containing(b.pos), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1f, 0.6f);
@@ -274,8 +276,15 @@ public final class Bombs {
                         continue;
                     }
                     if (b.lingering % 5 != 0) continue;
-                    double r = b.bomb == Bomb.SMOKE ? 4.0 : 3.5;
-                    if (b.bomb == Bomb.SMOKE) {
+                    double r = b.bomb == Bomb.SMOKE ? 4.0 : b.bomb == Bomb.CHUM ? 10.0 : 3.5;
+                    if (b.bomb == Bomb.CHUM) {
+                        level.sendParticles(ParticleTypes.FALLING_LAVA, b.pos.x, b.pos.y + 0.6, b.pos.z, 6, 0.6, 0.3, 0.6, 0);
+                        level.sendParticles(ParticleTypes.BUBBLE, b.pos.x, b.pos.y + 0.4, b.pos.z, 8, 0.8, 0.3, 0.8, 0.02);
+                        for (Mob m : monsters(level, b.pos, r)) {
+                            m.setTarget(null);
+                            m.getNavigation().moveTo(b.pos.x, b.pos.y, b.pos.z, 1.2);
+                        }
+                    } else if (b.bomb == Bomb.SMOKE) {
                         level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, b.pos.x, b.pos.y + 0.5, b.pos.z, 12, r * 0.6, 0.8, r * 0.6, 0.005);
                         for (Mob m : monsters(level, b.pos, r)) {
                             m.setTarget(null);

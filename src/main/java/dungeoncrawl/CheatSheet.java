@@ -125,7 +125,7 @@ public final class CheatSheet {
 
         section("Bombs", "Throw with right-click. Crafted in a crafting table (or the Sapper's Table), bought, or found. Stronger with Explosives Handling.",
                 "Bomb", "Crafting recipe (any shape)", "What it does");
-        String[] files = {"lobber_bomb", "smoke_curtain", "fire_jug", "sticky_lobber", "fuse_stick"};
+        String[] files = Bombs.RECIPES.toArray(new String[0]);
         Bombs.Bomb[] bombs = Bombs.Bomb.values();
         for (int i = 0; i < bombs.length; i++) {
             String recipe = "";

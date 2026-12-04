@@ -25,6 +25,7 @@ public final class Store {
         public int level = 1;
         public int xp = 0;
         public int kills = 0;
+        public int huntersKilled = 0;
         public int deaths = 0;
         public int boxesOpened = 0;
         public int roomsCleared = 0;

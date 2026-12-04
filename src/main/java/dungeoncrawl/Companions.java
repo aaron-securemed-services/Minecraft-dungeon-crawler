@@ -54,7 +54,7 @@ public final class Companions {
 
     public static final int MAX = 2;
     public static final String TAG = "dungeoncrawl_companion";
-    public static final List<String> TYPES = List.of("fighter", "cat");
+    public static final List<String> TYPES = List.of("fighter", "cat", "raptor");
 
     private static final class Live {
         final UUID owner;
@@ -75,7 +75,9 @@ public final class Companions {
 
     public static String add(ServerPlayer player, String type, String name) {
         type = type.toLowerCase();
-        if (!TYPES.contains(type)) return "Companions are a fighter or a cat.";
+        if (!TYPES.contains(type)) return "Companions are a fighter, a cat or a raptor.";
+        if (type.equals("raptor") && Store.get(player.getUUID()).deepestFloor < 2)
+            return "Raptors hatch once you've reached floor 2. Get there first, then try again.";
         if (name.isBlank() || name.length() > 24) return "Give your companion a name of 1 to 24 characters.";
         Store.PlayerData d = Store.get(player.getUUID());
         if (d.companions.size() >= MAX) return "You already have " + MAX + " companions. Remove one first.";
@@ -147,7 +149,8 @@ public final class Companions {
     private static void spawn(ServerPlayer owner, Live l, int floor) {
         ServerLevel level = (ServerLevel) owner.level();
         Vec3 at = owner.position();
-        Entity e = l.def.type.equals("cat") ? makeCat(owner, l.def, level) : makeFighter(owner, l.def, level, floor);
+        Entity e = l.def.type.equals("cat") ? makeCat(owner, l.def, level)
+                : l.def.type.equals("raptor") ? makeRaptor(level, floor) : makeFighter(owner, l.def, level, floor);
         if (e == null) return;
         e.snapTo(at.x + 1, at.y, at.z + 1, owner.getYRot(), 0);
         e.addTag(TAG);
@@ -170,6 +173,23 @@ public final class Companions {
                     .ifPresent(v -> cat.setComponent(DataComponents.CAT_VARIANT, v));
         }
         return cat;
+    }
+
+    /** A raptor chick that grows with every floor: knee-high on floor 2, pony-sized from floor 7. */
+    static double raptorSize(int floor) {
+        return Math.min(1.8, 0.6 + 0.2 * Math.max(0, floor - 1));
+    }
+
+    private static Entity makeRaptor(ServerLevel level, int floor) {
+        net.minecraft.world.entity.animal.chicken.Chicken c = EntityTypes.CHICKEN.create(level, EntitySpawnReason.MOB_SUMMONED);
+        if (c == null) return null;
+        c.setPersistenceRequired();
+        Wilds.clearGoals(c);
+        var scale = c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+        if (scale != null) scale.setBaseValue(raptorSize(floor));
+        var speed = c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.setBaseValue(0.32);
+        return c;
     }
 
     private static Entity makeFighter(ServerPlayer owner, Store.CompanionDef def, ServerLevel level, int floor) {
@@ -257,6 +277,7 @@ public final class Companions {
             }
             if (e instanceof Mannequin fighter) tickFighter(level, owner, m, fighter, l);
             else if (e instanceof Cat cat) tickCat(level, owner, m, cat, l);
+            else if (e instanceof net.minecraft.world.entity.animal.chicken.Chicken raptor) tickRaptor(level, owner, m, raptor, l);
         }
     }
 
@@ -307,6 +328,36 @@ public final class Companions {
             f.teleportTo(next.x, feet.getY() + 1, next.z);
         } else {
             l.stuck++;
+        }
+    }
+
+    /** Runs with its owner, and bites any monster that gets close. Grows a size each floor. */
+    private static void tickRaptor(ServerLevel level, ServerPlayer owner, Run.Member m, net.minecraft.world.entity.animal.chicken.Chicken raptor, Live l) {
+        var scale = raptor.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+        if (scale != null && scale.getBaseValue() != raptorSize(m.floor)) scale.setBaseValue(raptorSize(m.floor));
+        Mob target = null;
+        double best = 10;
+        for (Mob mob : monstersNear(level, raptor.position(), 10)) {
+            double dist = mob.position().distanceTo(raptor.position());
+            if (dist < best && mob.position().distanceTo(owner.position()) < 16) {
+                best = dist;
+                target = mob;
+            }
+        }
+        if (target == null) {
+            if (raptor.tickCount % 10 == 0 && raptor.position().distanceTo(owner.position()) > 3) raptor.getNavigation().moveTo(owner, 1.4);
+            return;
+        }
+        face(raptor, target.position());
+        double reach = raptor.getBbWidth() * 0.6 + target.getBbWidth() * 0.5 + 0.9;
+        if (best <= reach) {
+            if (l.attackCooldown == 0) {
+                target.hurtServer(level, level.damageSources().playerAttack(owner), 3 + 1.2f * m.floor);
+                level.playSound(null, raptor.blockPosition(), SoundEvents.PARROT_IMITATE_RAVAGER, SoundSource.NEUTRAL, 0.6f, 1.8f);
+                l.attackCooldown = 16;
+            }
+        } else if (raptor.tickCount % 8 == 0) {
+            raptor.getNavigation().moveTo(target, 1.6);
         }
     }
 
