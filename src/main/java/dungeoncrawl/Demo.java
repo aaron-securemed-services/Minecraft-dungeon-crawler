@@ -222,8 +222,16 @@ final class Demo {
             if (tina != null) tina.removeTag(Wilds.TINA);
             p().removeEffect(MobEffects.NAUSEA);
             p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            // From the room corner farthest from her, looking down at her (she walks toward whoever came in).
             BlockPos c = floor().bossRoom.center();
-            look(new Vec3(c.getX() - 7.0, c.getY() + 2.5, c.getZ() + 0.5), -90f, 15f);
+            Vec3 at = tina != null ? tina.position() : Vec3.atBottomCenterOf(c);
+            double cx = at.x < c.getX() + 0.5 ? c.getX() + 7.0 : c.getX() - 6.0;
+            double cz = at.z < c.getZ() + 0.5 ? c.getZ() + 7.0 : c.getZ() - 6.0;
+            Vec3 eye = new Vec3(cx, c.getY() + 4.5, cz);
+            Vec3 d = at.add(0, 1.2, 0).subtract(eye.add(0, 1.62, 0));
+            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+            look(eye, yaw, pitch);
             DungeonCrawl.LOG.info("DEMO KEY F1");
         });
         step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT big_tina"));
@@ -232,9 +240,11 @@ final class Demo {
         step(5, () -> {
             p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
             BlockPos c = floor().start.center();
-            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5), 0f, 45f);
+            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5), 0f, 60f);
             p().getInventory().setSelectedSlot(0);
             p().getInventory().setItem(0, Minimap.item(floor()));
+            // An empty off-hand makes the game draw the held map big, in the middle of the screen.
+            p().setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
             Minimap.update(floor());
         });
         step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT minimap"));
