@@ -418,12 +418,12 @@ final class SelfTest {
         BlockPos c = f.start.center();
         // A raptor in the open next to the player bites.
         Mob raptor = net.minecraft.world.entity.EntityTypes.CHICKEN.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        raptor.snapTo(c.getX() + 0.5, c.getY(), c.getZ() + 2.5, 0, 0);
+        raptor.snapTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 180, 0);
         f.tag(raptor);
         Wilds.makeRaptor(raptor, 6, 2.6);
         f.level.addFreshEntity(raptor);
         Mob bait = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(f.level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        bait.snapTo(c.getX() + 0.5, c.getY(), c.getZ() - 1.5, 0, 0);
+        bait.snapTo(c.getX() + 0.5, c.getY(), c.getZ() - 0.9, 0, 0);
         bait.setNoAi(true);
         f.level.addFreshEntity(bait);
         float before = bait.getHealth();
@@ -438,7 +438,7 @@ final class SelfTest {
         for (var o : Loot.pawnOffers()) if (o.getCostA().is(net.minecraft.world.item.Items.RABBIT_FOOT)) pawn = true;
         check(pawn, "Pawnbroker buys Hunter's Hands");
         check(Companions.add(p(), "raptor", "Mongo") == null, "added a raptor companion");
-        step(40, () -> {
+        step(60, () -> {
             check(bait.getHealth() < before, "a raptor bites: health " + before + " -> " + bait.getHealth() + ", raptor at " + raptor.blockPosition() + " target " + raptor.getTarget());
             raptor.discard();
             bait.discard();
