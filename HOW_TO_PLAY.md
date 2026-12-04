@@ -144,6 +144,8 @@ party members holding theirs show up on it as arrows.
 while you fight with your sword. Hold it in your main hand for a big view. It's taken back when
 you leave the floor, and you get the next floor's map when you arrive.
 
+![The Crawler's Map: only the rooms you have been in are drawn](docs/screens/minimap.jpg)
+
 ## Reading the screen
 
 - **Side panel (right of the screen):** your crawler interface. It shows the floor, time left
