@@ -209,6 +209,9 @@ public final class Stats {
                 ItemStack icon = TableMenu.icon(player, new ItemStack(iconFor(st), Math.max(1, Math.min(64, value(d, st)))),
                         st.title + ": " + value(d, st), ChatFormatting.AQUA, st.description, java.util.Map.of(), locked,
                         "add a point (right-click: 5)");
+                // Only the stat's own text: no "When in Main Hand: Attack Damage" lines from the sword or armour icons.
+                icon.set(net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY,
+                        net.minecraft.world.item.component.TooltipDisplay.DEFAULT.withHidden(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, true));
                 out.add(new TableMenu.Button(icon, (p, mouse) -> {
                     Store.PlayerData pd = Store.get(p.getUUID());
                     if (!DungeonCrawl.canSpendPoints(p)) return spendHint();
