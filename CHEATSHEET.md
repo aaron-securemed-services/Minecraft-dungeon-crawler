@@ -1,6 +1,6 @@
 # Dungeon Crawl Cheat Sheet
 
-Everything in the mod on one page: version 0.9.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
+Everything in the mod on one page: version 0.10.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
 
 - [Spells](#spells)
 - [Races](#races)
@@ -67,7 +67,7 @@ Picked on floor 3, together with your race.
 
 ## Stats
 
-You get 3 points per crawler level. Spend them in a start or safe room (/crawl stats).
+You get 3 points per crawler level. Spend them in a start or safe room: click the enchanting table (or sneak + right-click your journal, or /crawl stats), then click a stat.
 
 | Stat | What a point does |
 | --- | --- |
@@ -91,6 +91,7 @@ Buy an Alchemy Table (25 emeralds), then click the brewing stand in any start or
 | Strength | 4 Bone | More melee damage for 3 minutes |
 | Night Vision | 1 Spider Eye, 1 Coal | See in the dark for 3 minutes |
 | Fire Resistance | 1 Blaze Powder, 1 Coal | Immune to fire for 3 minutes |
+| Water Breathing | 1 Pufferfish, 1 String | Breathe underwater for 3 minutes |
 | Mana Draught | 2 String, 1 Spider Eye | Refills 15 mana when you drink it |
 
 ## Sapper's Table and Kitchen
@@ -149,6 +150,7 @@ Throw with right-click. Crafted in a crafting table (or the Sapper's Table), bou
 | Fire Jug | 1 Glass Bottle, 1 Gunpowder, 1 Coal, 1 String → 1 | Throw it. A small blast, then the ground burns for a few seconds and sets monsters on fire. |
 | Sticky Lobber | 2 Gunpowder, 1 Iron Nugget, 1 Slimeball → 1 | Throw it at a monster. It sticks, and 2 seconds later it blows up on them. |
 | Fuse Stick | 3 Gunpowder, 1 Paper → 1 | Throw it and get back. After a 3-second fuse it makes a big blast (5 blocks). It can hurt you too. |
+| Chum Bomb | 1 Rotten Flesh, 1 Gunpowder, 1 Paper → 2 | Throw it. A cloud of bait: for 8 seconds every monster within 10 blocks forgets you and goes for the bait. Sharks love it. |
 
 ## Quartermaster
 
@@ -227,6 +229,7 @@ Sells in every start and safe room. Stock grows as you go deeper. Prices are in 
 | 2x Smoke Curtain | Bomb | 5 | 1 |
 | 2x Lobber Bomb | Bomb | 6 | 1 |
 | Fire Jug | Bomb | 6 | 3 |
+| 2x Chum Bomb | Bomb | 5 | 4 |
 | Sticky Lobber | Bomb | 8 | 5 |
 | Fuse Stick | Bomb | 12 | 7 |
 | Spell Tome: Magic Missile | Spell tome | 20 | 1 |
@@ -239,9 +242,13 @@ Sells in every start and safe room. Stock grows as you go deeper. Prices are in 
 | Armorer's Table | Personal space | 35 | 1 |
 | Locker Upgrade (27 slots) | Personal space | 40 | 1 |
 | Locker Upgrade (54 slots) | Personal space | 90 | 1 |
+| 2x Scroll of Water Breathing | Personal space | 6 | 4 |
+| Belt of Buoyancy | Personal space | 24 | 4 |
+| I Take It All Back | Personal space | 30 | 6 |
 | Bronze Loot Box | Loot box | 15 | 1 |
 | Silver Loot Box | Loot box | 40 | 1 |
 | Gold Loot Box | Loot box | 100 | 5 |
+| Gold Prize Box | Loot box | 3 | 6 |
 | Platinum Loot Box | Loot box | 128 | 12 |
 | 4x Paper | Supplies | 1 | 1 |
 | 2x Glass Bottle | Supplies | 1 | 1 |
@@ -296,6 +303,7 @@ Buys your spare gear for emeralds.
 | Golden Apple | 4 |
 | Enchanted Golden Apple | 25 |
 | Totem of Undying | 20 |
+| Rabbit's Foot | 6 |
 
 ## Floors
 
@@ -307,8 +315,8 @@ Every floor has its own theme and guardian. Kill the guardian, then stand on the
 | 2 | The Lower Tunnels | 16 (4×4) | 39 min | Old Brinegut (Drowned) | Zombie, Skeleton, Spider, Cave Spider, Drowned |
 | 3 | The Red Sun City | 25 (5×5) | 52 min | The Ringmaster (Illusioner) | Pillager, Vindicator, Zombie Villager, Witch, Zombie |
 | 4 | The Rail Yards | 25 (5×5) | 52 min | The Stationmaster (Vindicator) | Husk, Pillager, Skeleton, Zombie, Vindicator |
-| 5 | The Four Quarters | 36 (6×6) | 1 h 9 min | The Castellan of Four (Piglin Brute) | Drowned, Husk, Stray, Bogged, Blaze |
-| 6 | The Overgrown City | 36 (6×6) | 1 h 9 min | The Grand Huntmaster (Pillager) | Pillager, Vindicator, Spider, Bogged |
+| 5 | The Four Quarters | 36 (6×6) | 1 h 9 min | Lusca, the Brood Mother (Elder Guardian) | Drowned, Husk, Stray, Bogged, Blaze, Sea Quarter: Drowned Deckhand, Concierge Shark, Spite Puffer, Sentinel Gun |
+| 6 | The Hunting Grounds | 36 (6×6) | 1 h 9 min | Big Tina (Ravager) | Raptor (giant chicken), Pillager, Spider, roaming Hunters after 5 minutes |
 | 7 | The Glass Maze | 49 (7×7) | 1 h 28 min | The Glass Witch (Witch) | Witch, Evoker, Zombie, Skeleton, Spider |
 | 8 | The Haunted Replica | 49 (7×7) | 1 h 28 min | The Collector (Evoker) | Stray, Zombie, Skeleton, Husk, Witch |
 | 9 | The War Funnel | 64 (8×8) | 1 h 51 min | The Warlord (Vindicator) | Piglin Brute, Vindicator, Pillager, Wither Skeleton |
@@ -385,5 +393,8 @@ Each pays out a loot box.
 | Under New Management | You killed a district boss. The neighbourhood is yours now. It's a terrible neighbourhood. | Silver box |
 | Internet Famous | A thousand people are watching you. Wave. No, not with that hand. | Gold box |
 | Brought To You By | Someone with money has decided you're worth backing. Their accountant disagrees. | Gold box |
+| Turnabout | You killed a Hunter on the Hunting Grounds. They paid for the licence; you got the hand. | Silver box |
+| Encore | You ended Big Tina's show with a potion instead of a sword. Kiwi says thank you. Kiwi is a bear now. | Gold box |
+| Bilge Rat | You pulled the Akula's pump lever. Somewhere, every fish in the Sea Quarter is filing a complaint. | Bronze box |
 | Dungeon Champion | You cleared the final floor. I am not crying. I do not have the hardware. | Celestial box |
 

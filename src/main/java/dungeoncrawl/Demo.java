@@ -228,6 +228,16 @@ final class Demo {
         });
         step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT big_tina"));
         step(40, () -> DungeonCrawl.LOG.info("DEMO KEY F1"));
+        // The Crawler's Map in hand: only the rooms visited so far are drawn.
+        step(5, () -> {
+            p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+            BlockPos c = floor().start.center();
+            look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5), 0f, 45f);
+            p().getInventory().setSelectedSlot(0);
+            p().getInventory().setItem(0, Minimap.item(floor()));
+            Minimap.update(floor());
+        });
+        step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT minimap"));
         step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
     }
 
