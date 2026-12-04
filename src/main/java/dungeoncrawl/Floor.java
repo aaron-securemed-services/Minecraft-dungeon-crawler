@@ -404,6 +404,8 @@ public final class Floor {
                     set(pos, ox + 11, BASE_Y + 1, oz + 4, Blocks.FLETCHING_TABLE.defaultBlockState());
                     set(pos, ox + 5, BASE_Y + 1, oz + 12, Blocks.SMITHING_TABLE.defaultBlockState());
                     set(pos, ox + 11, BASE_Y + 1, oz + 12, Blocks.SMOKER.defaultBlockState());
+                    // The level-up altar: right-click to spend stat points with the mouse.
+                    set(pos, ox + 3, BASE_Y + 1, oz + 3, Blocks.ENCHANTING_TABLE.defaultBlockState());
                 } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
                     BlockState pillar = theme.pillar.defaultBlockState();
                     for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {

@@ -90,7 +90,11 @@ public final class Hud {
         out.add(kv("Mana", (int) m.mana + "/" + (int) Stats.maxMana(d), ChatFormatting.AQUA));
         out.add(kv("Level", d.level + " (" + d.xp + "/" + d.xpForNextLevel() + ")", ChatFormatting.GREEN));
         out.add(kv("Followers", Fans.compact(d.followers), ChatFormatting.LIGHT_PURPLE));
-        if (d.unspentPoints() > 0 && m.floor >= Persona.PICK_FLOOR) out.add(kv("Points", d.unspentPoints() + " to spend", ChatFormatting.GOLD));
+        if (d.unspentPoints() > 0) {
+            out.add(m.floor >= Persona.PICK_FLOOR && m.picked()
+                    ? kv("Points", d.unspentPoints() + " · enchanting table", ChatFormatting.GOLD)
+                    : kv("Points", d.unspentPoints() + " · from floor " + Persona.PICK_FLOOR, ChatFormatting.GOLD));
+        }
 
         ItemStack held = player.getMainHandItem();
         if (!held.isEmpty()) {

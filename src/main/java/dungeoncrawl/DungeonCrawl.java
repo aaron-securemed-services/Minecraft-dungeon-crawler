@@ -226,6 +226,11 @@ public class DungeonCrawl implements ModInitializer {
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
             ItemStack held = player.getItemInHand(hand);
+            if (Journal.isJournal(held) && sp.isShiftKeyDown()) {
+                // Sneak + right-click: the stat window instead of the book.
+                Stats.openWindow(sp);
+                return InteractionResult.SUCCESS;
+            }
             if (Journal.isJournal(held)) {
                 // Rewrite the pages first, then let the game open the book as usual.
                 Journal.refresh(sp, held);
@@ -280,11 +285,14 @@ public class DungeonCrawl implements ModInitializer {
             var state = level.getBlockState(hit.getBlockPos());
             boolean barrel = state.is(net.minecraft.world.level.block.Blocks.BARREL);
             boolean stand = state.is(net.minecraft.world.level.block.Blocks.BREWING_STAND);
+            boolean altar = state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE);
             Workshop.Table table = Workshop.Table.byBlock(state);
-            if (!barrel && !stand && table == null) return InteractionResult.PASS;
+            if (!barrel && !stand && !altar && table == null) return InteractionResult.PASS;
             if (runOf(sp.getUUID()) == null) return InteractionResult.FAIL;
             if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
-            if (table != null) {
+            if (altar) {
+                Stats.openWindow(sp);
+            } else if (table != null) {
                 Workshop.showMenu(sp, table);
             } else if (barrel) {
                 Hud.hide(sp);
@@ -586,6 +594,7 @@ public class DungeonCrawl implements ModInitializer {
         src.sendSuccess(() -> text(" Kills " + d.kills + " · Deaths " + d.deaths + " · Rooms " + d.roomsCleared
                 + " · Deepest " + d.deepestFloor + " · Wins " + d.wins, ChatFormatting.GRAY), false);
         Stats.showSheet(player, canSpendPoints(player));
+        if (src.getPlayer() == player) Stats.openWindow(player);
         List<String> earned = new ArrayList<>();
         for (Achievement a : Achievement.values()) if (d.achievements.contains(a.name())) earned.add(a.title);
         src.sendSuccess(() -> Component.literal("Achievements " + d.achievements.size() + "/" + Achievement.values().length + " (hover to list)")
