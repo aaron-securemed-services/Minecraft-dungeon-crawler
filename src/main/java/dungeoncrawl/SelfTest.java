@@ -54,6 +54,10 @@ final class SelfTest {
             wildOnly();
             return 1;
         }
+        if ("atmos".equals(System.getenv("DUNGEONCRAWL_SELFTEST"))) {
+            atmosOnly();
+            return 1;
+        }
         step(5, () -> {
             check(run() != null && !run().solo && run().maxLives == Run.PARTY_LIVES, "party run started");
             check(p().level().dimension().equals(DungeonCrawl.DUNGEON), "player in dungeon dim");
@@ -63,6 +67,35 @@ final class SelfTest {
             planFloor(1);
         });
         return 1;
+    }
+
+    /** Skips down all 18 floors and checks every corner of each floor has its theme's atmosphere (DUNGEONCRAWL_SELFTEST=atmos). */
+    private static void atmosOnly() {
+        for (int n = 1; n <= Run.FINAL_FLOOR; n++) {
+            final int number = n;
+            if (n > 1) step(5, () -> run().skipFloor(p()));
+            step(60, () -> {
+                if (number == Persona.PICK_FLOOR) {
+                    cmd("crawl race ogrekin");
+                    cmd("crawl class duelist");
+                }
+                Floor f = floor();
+                int bad = 0;
+                String where = "";
+                for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) {
+                    var b = biomeAt(f, r.center());
+                    if (!b.is(Atmosphere.key(f.theme))) {
+                        bad++;
+                        where = r.center() + " is " + b.unwrapKey().map(k -> k.identifier().toString()).orElse("?");
+                    }
+                }
+                check(bad == 0, "floor " + f.number + " (" + f.theme.name().toLowerCase() + ", grid " + f.grid + ", origin " + f.origin + ") every room has its atmosphere" + (bad > 0 ? ": " + bad + " wrong, e.g. " + where : ""));
+            });
+        }
+        step(5, () -> {
+            log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
+            server.halt(false);
+        });
     }
 
     /** A quick run of just the floor 5 and 6 checks (DUNGEONCRAWL_SELFTEST=wild). */
@@ -165,6 +198,12 @@ final class SelfTest {
         p().teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
     }
 
+    /** The stored biome, loading the chunk first: Level.getBiome on an unloaded chunk just guesses from the generator. */
+    private static net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biomeAt(Floor f, net.minecraft.core.BlockPos pos) {
+        return f.level.getChunk(pos).getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(pos.getX()),
+                net.minecraft.core.QuartPos.fromBlock(pos.getY()), net.minecraft.core.QuartPos.fromBlock(pos.getZ()));
+    }
+
     private static void planFloor(int n) {
         step(3, () -> {
             Floor f = floor();
@@ -173,7 +212,7 @@ final class SelfTest {
             check(f.roomCount() == Floor.gridFor(n) * Floor.gridFor(n) && f.totalTicks == Floor.secondsFor(n) * 20,
                     "floor " + n + " has " + f.roomCount() + " rooms and " + Floor.clock(f.totalTicks / 20) + " on the clock");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
-            check(f.level.getBiome(f.start.center()).is(Atmosphere.key(f.theme)) && f.level.getBiome(f.bossRoom.center()).is(Atmosphere.key(f.theme)),
+            check(biomeAt(f, f.start.center()).is(Atmosphere.key(f.theme)) && biomeAt(f, f.bossRoom.center()).is(Atmosphere.key(f.theme)),
                     "floor " + n + " has its " + f.theme.name().toLowerCase() + " atmosphere");
             if (n == 1) newFeatures(f);
             if (n == 5) seaQuarter(f);
