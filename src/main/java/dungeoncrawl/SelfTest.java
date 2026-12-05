@@ -477,6 +477,8 @@ final class SelfTest {
         f.level.addFreshEntity(bait);
         float before = bait.getHealth();
         raptor.setTarget(bait);
+        // The crawler waits far overhead, or the raptor turns on them instead (and can't bite in the safe room).
+        tp(c.above(200));
         boolean shop = false, prize = false;
         for (var o : Loot.shopOffers(6, f.level)) {
             if ("takeback".equals(Wilds.kindOf(o.getResult()))) shop = true;
@@ -491,6 +493,8 @@ final class SelfTest {
             check(bait.getHealth() < before, "a raptor bites: health " + before + " -> " + bait.getHealth() + ", raptor at " + raptor.blockPosition() + " target " + raptor.getTarget());
             raptor.discard();
             bait.discard();
+            tp(c);
+            p().resetFallDistance();
             p().setHealth(p().getMaxHealth());
             var mongo = Companions.entityOf(id, "Mongo", server);
             check(mongo instanceof net.minecraft.world.entity.animal.chicken.Chicken ch
