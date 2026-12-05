@@ -49,6 +49,29 @@ final class SelfTest {
             t.printStackTrace();
             return 0;
         }
+        String mode = System.getenv("DUNGEONCRAWL_SELFTEST");
+        if ("restart1".equals(mode)) {
+            // Part 1 of the real restart test: a solo crawl reaches floor 2, then the server shuts down normally.
+            step(2, () -> cmd("crawl solo"));
+            step(5, () -> run().skipFloor(p()));
+            step(60, () -> {
+                check(run() != null && run().solo && run().deepest == 2, "solo crawl on floor 2 before the restart");
+                log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
+                server.halt(false);
+            });
+            return 1;
+        }
+        if ("restart2".equals(mode)) {
+            // Part 2: the world opens again and the crawler is put back on floor 2.
+            step(5, () -> {
+                if (run() == null) DungeonCrawl.onJoin(p());
+                check(run() != null && run().solo && run().deepest == 2, "crawl continues on floor 2 after a real restart");
+                check(p().level().dimension().equals(DungeonCrawl.DUNGEON), "crawler is back in the dungeon");
+                log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
+                server.halt(false);
+            });
+            return 1;
+        }
         step(2, () -> cmd("crawl party"));
         if ("wild".equals(System.getenv("DUNGEONCRAWL_SELFTEST"))) {
             wildOnly();
@@ -129,7 +152,8 @@ final class SelfTest {
     }
 
     private static UUID spawnFake(String name) throws ReflectiveOperationException {
-        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        // The same name gets the same id every launch, so the restart test finds its crawl again.
+        GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(("DungeonCrawlTest:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name);
         ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, ClientInformation.createDefault());
         Connection conn = new Connection(PacketFlow.SERVERBOUND);
         Field f = Connection.class.getDeclaredField("channel");
