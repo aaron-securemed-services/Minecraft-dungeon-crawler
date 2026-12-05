@@ -700,7 +700,7 @@ embers) and background sounds and music. The Sea Quarter's water is teal and mur
 Grounds are green and full of spores, the Frost Vault snows and the Furnace glows orange.
 
 **For shadows, reflections and glowing light, use the one-click modpack:**
-[`downloads/dungeon-crawl-0.11.0.mrpack`](downloads/dungeon-crawl-0.11.0.mrpack). It installs
+[`downloads/dungeon-crawl-0.11.1.mrpack`](downloads/dungeon-crawl-0.11.1.mrpack). It installs
 Dungeon Crawl with three well-known free mods, downloaded from their official Modrinth pages:
 **Sodium** (a faster game), **Iris** (runs shaders) and the **Complementary Reimagined** shader
 pack, already switched on.
