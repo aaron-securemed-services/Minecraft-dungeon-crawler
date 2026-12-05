@@ -221,6 +221,9 @@ final class SelfTest {
                     check(!p().isAlive(), "player died");
                     check(run().members.get(id).lives == run().maxLives - 1, "lost a life");
                     p().connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+                    // A real client says when it has loaded the world after respawning; until then the server doesn't
+                    // move the player's loaded area along with them. The fake player has to say it too.
+                    p().connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
                 });
                 step(5, () -> {
                     int spells = 0;
