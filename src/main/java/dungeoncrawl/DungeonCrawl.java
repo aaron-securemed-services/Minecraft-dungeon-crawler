@@ -58,6 +58,8 @@ public class DungeonCrawl implements ModInitializer {
 
     /** Runs whose players all left, or that were going when the world closed. They carry on when a member joins. */
     private static final List<Store.SavedRun> paused = new ArrayList<>();
+    /** Set while the server shuts down, after the crawls were saved. */
+    private static boolean stopping;
     private static final List<net.minecraft.world.entity.Entity> strays = new ArrayList<>();
 
     public static List<Store.SavedRun> paused() {
@@ -150,10 +152,18 @@ public class DungeonCrawl implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // Save running crawls first so they can be continued next time.
             Store.save();
+            stopping = true;
+        });
+        // Minecraft saves the world once more after SERVER_STOPPING; that save must still include the crawls,
+        // so they are only forgotten once the server has fully stopped.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             runs.clear();
             paused.clear();
+            stopping = false;
         });
-        ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> Store.save());
+        ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> {
+            if (!stopping) Store.save();
+        });
 
         // Monsters and traders left in the world by a floor that is no longer running (the game was closed
         // mid-fight, or the floor collapsed while its chunks were unloaded) are cleared away when they load.
