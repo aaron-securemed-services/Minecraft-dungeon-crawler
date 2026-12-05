@@ -1,6 +1,6 @@
 # Dungeon Crawl Cheat Sheet
 
-Everything in the mod on one page: version 0.10.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
+Everything in the mod on one page: version 0.11.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
 
 - [Spells](#spells)
 - [Races](#races)

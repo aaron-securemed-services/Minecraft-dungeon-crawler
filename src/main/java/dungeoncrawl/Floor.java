@@ -183,6 +183,7 @@ public final class Floor {
         this.totalTicks = resumed ? saved.totalTicks : secondsFor(number) * 20;
         this.ticksLeft = resumed ? Math.max(20 * 60, saved.ticksLeft) : totalTicks;
         start.seen = true;
+        Atmosphere.apply(this);
         Minimap.create(this);
         Minimap.update(this);
         this.timerBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("Floor " + number),

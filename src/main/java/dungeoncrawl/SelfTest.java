@@ -173,6 +173,8 @@ final class SelfTest {
             check(f.roomCount() == Floor.gridFor(n) * Floor.gridFor(n) && f.totalTicks == Floor.secondsFor(n) * 20,
                     "floor " + n + " has " + f.roomCount() + " rooms and " + Floor.clock(f.totalTicks / 20) + " on the clock");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
+            check(f.level.getBiome(f.start.center()).is(Atmosphere.key(f.theme)) && f.level.getBiome(f.bossRoom.center()).is(Atmosphere.key(f.theme)),
+                    "floor " + n + " has its " + f.theme.name().toLowerCase() + " atmosphere");
             if (n == 1) newFeatures(f);
             if (n == 5) seaQuarter(f);
             if (n == 6) huntingGrounds(f);
