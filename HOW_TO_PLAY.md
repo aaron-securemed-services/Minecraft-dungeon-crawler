@@ -692,6 +692,32 @@ your sword before a fight.
 11. **Losing still makes you stronger.** Levels carry over between runs, so each attempt gets a
     little easier.
 
+## Better graphics
+
+**Every floor has its own atmosphere**, with nothing extra to install: its own fog colour and
+distance, water colour, torchlight tint, things drifting in the air (dust, spores, ash, snow,
+embers) and background sounds and music. The Sea Quarter's water is teal and murky, the Hunting
+Grounds are green and full of spores, the Frost Vault snows and the Furnace glows orange.
+
+**For shadows, reflections and glowing light, use the one-click modpack:**
+[`downloads/dungeon-crawl-0.11.0.mrpack`](downloads/dungeon-crawl-0.11.0.mrpack). It installs
+Dungeon Crawl with three well-known free mods, downloaded from their official Modrinth pages:
+**Sodium** (a faster game), **Iris** (runs shaders) and the **Complementary Reimagined** shader
+pack, already switched on.
+
+1. Install the free [Modrinth App](https://modrinth.com/app) (Mac and Windows) and sign in with
+   your Microsoft account.
+2. Drag the `.mrpack` file onto the app (or click **+** and choose **Import**). It downloads
+   Minecraft 26.3, Fabric and the mods.
+3. Press **Play**.
+
+Press **K** in game to switch shaders on or off. If it's too dark or too slow, open
+**Options → Video Settings → Shader Packs → Shader Pack Settings** and change the profile or
+brightness. Friends can join you with or without the modpack: shaders only change what's on the
+screen of the computer that has them.
+
+![Before, with the new atmosphere, and with shaders](docs/screens/look_compare.jpg)
+
 ## Make it easier (or practise)
 
 These need **Allow Commands** turned on for the world.
@@ -712,6 +738,8 @@ These need **Allow Commands** turned on for the world.
   slots are empty. For a fair run, use a fresh world or empty your pockets first.
 - The dungeon is in its own dimension; your normal world is untouched.
 - Party members can't hurt each other.
+- **Potions and other things you drink or eat stack up to 16 in one slot**, like bread. Spells
+  still take a slot each.
 - More players means more monsters per room and tougher guardians.
 - Closing the world saves the crawl. When a crawler joins again, it continues on a fresh copy of
   the deepest floor reached.

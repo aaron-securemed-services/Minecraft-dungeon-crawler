@@ -62,20 +62,24 @@
   <p>A co-op dungeon for Minecraft Java. Eighteen floors of monsters, a timer counting down on every floor, and a sarcastic announcer who's enjoying your suffering far too much.</p>
   <span class="pill">Beginner's guide · Minecraft Java 26.3 · Mac and Windows</span>
   <div style="margin-top:22px">
-    <a class="btn" href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.10.0.jar">Download the mod (0.10.0)</a>
+    <a class="btn" href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.11.0.jar">Download the mod (0.11.0)</a>
+    <a class="btn alt" href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.11.0.mrpack">One-click modpack with shaders</a>
     <a class="btn alt" href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler">See it on GitHub</a>
   </div>
 </header>
 
 <nav class="toc">
   <a href="#install">Install</a><a href="#first">First crawl</a><a href="#screen">The screen</a><a href="#points">Spend points</a>
-  <a href="#floors">Floors</a><a href="#wild">Floors 5 &amp; 6</a><a href="#friends">With friends</a><a href="#tips">Tips</a><a href="#more">More</a>
+  <a href="#floors">Floors</a><a href="#wild">Floors 5 &amp; 6</a><a href="#looks">Better graphics</a><a href="#friends">With friends</a><a href="#tips">Tips</a><a href="#more">More</a>
 </nav>
 
 <main>
 <section id="install">
   <h2>1. Install it (once, about 15 minutes)</h2>
   <p>You need <b>Minecraft: Java Edition</b> (the computer version from the Minecraft Launcher, not console or phone).</p>
+  <div class="card"><b>Easiest way: the one-click modpack.</b> Install the free <a href="https://modrinth.com/app">Modrinth App</a>, download
+    <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.11.0.mrpack">dungeon-crawl-0.11.0.mrpack</a>, and drag it into the app (or <b>+ → Import</b>). It installs Minecraft 26.3, Fabric,
+    Dungeon Crawl and the shaders for you; press <b>Play</b>. See <a href="#looks">Better graphics</a>. The steps below are the manual way, without shaders.</div>
   <ol class="steps">
     <li><b>Mac only: install Java.</b> Apple menu → About This Mac tells you if it's an Apple chip or Intel. Get the <b>JRE 25 .pkg</b> from
       <a href="https://adoptium.net/temurin/releases/">adoptium.net</a> (<i>aarch64</i> for Apple chips, <i>x64</i> for Intel) and run it. Windows can skip this.</li>
@@ -83,7 +87,7 @@
       (Windows: <i>Download for Windows</i>; Mac: <i>Download universal jar</i>). Open it, pick <b>Client</b>, <b>Minecraft 26.3</b>, click <b>Install</b>.
       <div class="muted">Mac won't open it? System Settings → Privacy &amp; Security → <b>Open Anyway</b>.</div></li>
     <li><b>Download two files.</b> <a href="https://modrinth.com/mod/fabric-api">Fabric API</a> (Versions tab, game version 26.3, the file ending in <code>+26.3.jar</code>)
-      and <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.10.0.jar">Dungeon Crawl</a>.</li>
+      and <a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.11.0.jar">Dungeon Crawl</a>.</li>
     <li><b>Put both in the <code>mods</code> folder.</b>
       Mac: in Finder press <kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>G</kbd> and paste <code>~/Library/Application Support/minecraft</code>.
       Windows: <kbd>Win</kbd>+<kbd>R</kbd> and paste <code>%appdata%\.minecraft</code>. Open (or create) the <code>mods</code> folder and drop the two files in.</li>
@@ -180,8 +184,26 @@
   <p class="muted">Raptor nests and flooded vaults also turn up as rare event rooms on floors 7 to 18. And from floor 2 you can have your own raptor: <code>/crawl companion add raptor Mongo</code>. It grows every floor.</p>
 </section>
 
+<section id="looks">
+  <h2>7. Better graphics</h2>
+  <p><b>Every floor has its own atmosphere now</b>, with nothing extra to install: its own fog, water colour, torchlight tint, things drifting in the air
+    (spores, ash, snow, dust) and background sounds and music. The Sea Quarter's water is teal, the Hunting Grounds glow green, the Frost Vault snows.</p>
+  <p><b>Want shadows, reflections and glowing light too?</b> Use the <b>one-click modpack</b>
+    (<a href="https://github.com/aaron-securemed-services/Minecraft-dungeon-crawler/raw/main/downloads/dungeon-crawl-0.11.0.mrpack">dungeon-crawl-0.11.0.mrpack</a>). It adds three well-known free mods, downloaded from their official pages:
+    <b>Sodium</b> (makes the game faster), <b>Iris</b> (runs shaders) and the <b>Complementary Reimagined</b> shader pack, already switched on.</p>
+  <ol class="steps">
+    <li>Install the free <a href="https://modrinth.com/app">Modrinth App</a> (Mac and Windows) and sign in with your Microsoft account.</li>
+    <li>Drag the <code>.mrpack</code> file onto the app (or <b>+</b> → <b>Import</b>). It downloads everything.</li>
+    <li>Press <b>Play</b>. Shaders are on from the start.</li>
+  </ol>
+  <figure><img src="screens/look_compare.jpg" alt="The same two rooms in 0.10.0, with the new floor atmosphere, and with the modpack's shaders" loading="lazy"><figcaption>Left: before. Middle: the new floor atmosphere (no mods). Right: with the modpack's shaders.</figcaption></figure>
+  <div class="card"><b>Tips.</b> Too dark? <b>Options → Video Settings → Shader Packs → Shader Pack Settings</b> and raise the brightness, or pick a lower profile if it's slow.
+    Press <kbd>K</kbd> in game to switch shaders on and off. Friends can join your world with or without the modpack; shaders are only on the computer that has them.
+    Apple-chip Macs (M1 and newer) run it smoothly; on an older Intel Mac, choose the <i>Low</i> profile.</div>
+</section>
+
 <section id="friends">
-  <h2>7. Playing with friends</h2>
+  <h2>8. Playing with friends</h2>
   <ol>
     <li>Every computer installs the same mod files (copy the two <code>.jar</code> files from the host's <code>mods</code> folder).</li>
     <li>The host opens the world, presses <kbd>Esc</kbd> → <b>Open to LAN</b> → Allow Commands on → <b>Start LAN World</b>. Click <b>Allow</b> if the computer asks about network access.</li>
@@ -192,7 +214,7 @@
 </section>
 
 <section id="tips">
-  <h2>8. Ten tips that keep you alive</h2>
+  <h2>9. Ten tips that keep you alive</h2>
   <ol>
     <li><b>Fight in the doorway</b> so monsters come at you one or two at a time.</li>
     <li><b>Hide behind pillars</b> from skeletons and crossbows.</li>
@@ -208,7 +230,7 @@
 </section>
 
 <section id="more">
-  <h2>9. Commands you'll actually use</h2>
+  <h2>10. Commands you'll actually use</h2>
   <div class="table-wrap"><table>
     <tr><th>Type this</th><th>What happens</th></tr>
     <tr><td><code>/crawl solo</code></td><td>Start alone</td></tr>
