@@ -19,7 +19,7 @@ MINECRAFT = "26.3"
 # Modrinth version ids, pinned so every copy of the pack installs the same files.
 PINNED = {
     "fabric-api": "MkVuWdxf",                 # Fabric API 0.168.0+26.3 (what Dungeon Crawl is built against)
-    "sodium": "tFcTKXDx",                     # Sodium 0.9.3 for 26.3 (Iris accepts 0.9.x)
+    "sodium": "bAZQdGpg",                     # Sodium 0.9.2 for 26.3 (the one Iris 1.11.7 asks for; 0.9.3 refuses Iris 1.11.x)
     "iris": "vTN4NRGW",                       # Iris 1.11.7 for 26.3
     "complementary-reimagined": "fokAwHpM",   # Complementary Reimagined r5.10.1 (works well on Macs)
 }
