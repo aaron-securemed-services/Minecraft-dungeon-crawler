@@ -108,6 +108,7 @@ public final class ItemInfo {
 
     /** Adds the description to the item's tooltip. Emeralds and loot boxes are left alone so they still stack. */
     public static ItemStack annotate(ItemStack stack) {
+        Stacking.fix(stack);
         if (stack.isEmpty() || stack.is(Items.EMERALD) || Loot.tierOf(stack) != null) return stack;
         List<String> text = describe(stack);
         if (text.isEmpty()) return stack;

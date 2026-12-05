@@ -142,7 +142,7 @@ public final class Loot {
     }
 
     static ItemStack potion(Holder<net.minecraft.world.item.alchemy.Potion> potion, boolean splash) {
-        return PotionContents.createItemStack(splash ? Items.SPLASH_POTION : Items.POTION, potion);
+        return Stacking.fix(PotionContents.createItemStack(splash ? Items.SPLASH_POTION : Items.POTION, potion));
     }
 
     private static ItemStack pick(RandomSource rng, List<ItemStack> options) {

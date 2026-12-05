@@ -486,6 +486,20 @@ final class SelfTest {
 
     /** Bombs, recipes, lockers, tomes, side panel and the Pawnbroker, checked on floor 1. */
     private static void newFeatures(Floor f) {
+        // Potions stack like bread; spells don't.
+        {
+            var inv = p().getInventory();
+            ItemStack vanilla = net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, net.minecraft.world.item.alchemy.Potions.HEALING);
+            inv.setItem(9, vanilla.copy());
+            inv.setItem(10, vanilla.copy());
+            inv.setItem(11, Persona.spellItem(Persona.Spell.values()[0]));
+            inv.setItem(12, Persona.spellItem(Persona.Spell.values()[0]));
+            Stacking.tidy(p());
+            check(inv.getItem(9).getCount() == 2 && inv.getItem(10).isEmpty() && inv.getItem(9).getMaxStackSize() == Stacking.MAX, "two potions merge into one stack of up to 16");
+            check(inv.getItem(11).getCount() == 1 && inv.getItem(12).getCount() == 1 && inv.getItem(11).getMaxStackSize() == 1, "spells stay one per slot");
+            check(Loot.potion(net.minecraft.world.item.alchemy.Potions.HEALING, true).getMaxStackSize() == Stacking.MAX, "shop and loot potions stack");
+            for (int i = 9; i <= 12; i++) inv.setItem(i, ItemStack.EMPTY);
+        }
         // The Crawler's Map: handed out on arrival, showing only what the party has found.
         check(f.mapId != null && Minimap.has(p(), f), "Crawler's Map handed out");
         check(f.mapId != null && f.level.getMapData(f.mapId).locked, "map is locked (no real terrain painted)");

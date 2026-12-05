@@ -369,6 +369,9 @@ public final class Run {
             return;
         }
 
+        // Potions and other consumables stack like bread.
+        if (age % 20 == 0) for (ServerPlayer p : online) Stacking.tidy(p);
+
         for (Floor f : new ArrayList<>(floors.values())) {
             if (f.closed) continue;
             f.tick();
