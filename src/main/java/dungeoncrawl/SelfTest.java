@@ -54,6 +54,10 @@ final class SelfTest {
             wildOnly();
             return 1;
         }
+        if ("atmos".equals(System.getenv("DUNGEONCRAWL_SELFTEST"))) {
+            atmosOnly();
+            return 1;
+        }
         step(5, () -> {
             check(run() != null && !run().solo && run().maxLives == Run.PARTY_LIVES, "party run started");
             check(p().level().dimension().equals(DungeonCrawl.DUNGEON), "player in dungeon dim");
@@ -63,6 +67,35 @@ final class SelfTest {
             planFloor(1);
         });
         return 1;
+    }
+
+    /** Skips down all 18 floors and checks every corner of each floor has its theme's atmosphere (DUNGEONCRAWL_SELFTEST=atmos). */
+    private static void atmosOnly() {
+        for (int n = 1; n <= Run.FINAL_FLOOR; n++) {
+            final int number = n;
+            if (n > 1) step(5, () -> run().skipFloor(p()));
+            step(60, () -> {
+                if (number == Persona.PICK_FLOOR) {
+                    cmd("crawl race ogrekin");
+                    cmd("crawl class duelist");
+                }
+                Floor f = floor();
+                int bad = 0;
+                String where = "";
+                for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) {
+                    var b = biomeAt(f, r.center());
+                    if (!b.is(Atmosphere.key(f.theme))) {
+                        bad++;
+                        where = r.center() + " is " + b.unwrapKey().map(k -> k.identifier().toString()).orElse("?");
+                    }
+                }
+                check(bad == 0, "floor " + f.number + " (" + f.theme.name().toLowerCase() + ", grid " + f.grid + ", origin " + f.origin + ") every room has its atmosphere" + (bad > 0 ? ": " + bad + " wrong, e.g. " + where : ""));
+            });
+        }
+        step(5, () -> {
+            log(failures == 0 ? "RESULT PASS" : "RESULT FAIL (" + failures + ")");
+            server.halt(false);
+        });
     }
 
     /** A quick run of just the floor 5 and 6 checks (DUNGEONCRAWL_SELFTEST=wild). */
@@ -165,6 +198,12 @@ final class SelfTest {
         p().teleportTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
     }
 
+    /** The stored biome, loading the chunk first: Level.getBiome on an unloaded chunk just guesses from the generator. */
+    private static net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biomeAt(Floor f, net.minecraft.core.BlockPos pos) {
+        return f.level.getChunk(pos).getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(pos.getX()),
+                net.minecraft.core.QuartPos.fromBlock(pos.getY()), net.minecraft.core.QuartPos.fromBlock(pos.getZ()));
+    }
+
     private static void planFloor(int n) {
         step(3, () -> {
             Floor f = floor();
@@ -173,6 +212,8 @@ final class SelfTest {
             check(f.roomCount() == Floor.gridFor(n) * Floor.gridFor(n) && f.totalTicks == Floor.secondsFor(n) * 20,
                     "floor " + n + " has " + f.roomCount() + " rooms and " + Floor.clock(f.totalTicks / 20) + " on the clock");
             check(f.level.getBlockState(f.start.center()).isAir() && !f.level.getBlockState(f.start.center().below()).isAir(), "start room built");
+            check(biomeAt(f, f.start.center()).is(Atmosphere.key(f.theme)) && biomeAt(f, f.bossRoom.center()).is(Atmosphere.key(f.theme)),
+                    "floor " + n + " has its " + f.theme.name().toLowerCase() + " atmosphere");
             if (n == 1) newFeatures(f);
             if (n == 5) seaQuarter(f);
             if (n == 6) huntingGrounds(f);
@@ -219,6 +260,9 @@ final class SelfTest {
                     check(!p().isAlive(), "player died");
                     check(run().members.get(id).lives == run().maxLives - 1, "lost a life");
                     p().connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+                    // A real client says when it has loaded the world after respawning; until then the server doesn't
+                    // move the player's loaded area along with them. The fake player has to say it too.
+                    p().connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
                 });
                 step(5, () -> {
                     int spells = 0;
@@ -433,6 +477,8 @@ final class SelfTest {
         f.level.addFreshEntity(bait);
         float before = bait.getHealth();
         raptor.setTarget(bait);
+        // The crawler waits far overhead, or the raptor turns on them instead (and can't bite in the safe room).
+        tp(c.above(200));
         boolean shop = false, prize = false;
         for (var o : Loot.shopOffers(6, f.level)) {
             if ("takeback".equals(Wilds.kindOf(o.getResult()))) shop = true;
@@ -447,6 +493,8 @@ final class SelfTest {
             check(bait.getHealth() < before, "a raptor bites: health " + before + " -> " + bait.getHealth() + ", raptor at " + raptor.blockPosition() + " target " + raptor.getTarget());
             raptor.discard();
             bait.discard();
+            tp(c);
+            p().resetFallDistance();
             p().setHealth(p().getMaxHealth());
             var mongo = Companions.entityOf(id, "Mongo", server);
             check(mongo instanceof net.minecraft.world.entity.animal.chicken.Chicken ch
@@ -486,6 +534,20 @@ final class SelfTest {
 
     /** Bombs, recipes, lockers, tomes, side panel and the Pawnbroker, checked on floor 1. */
     private static void newFeatures(Floor f) {
+        // Potions stack like bread; spells don't.
+        {
+            var inv = p().getInventory();
+            ItemStack vanilla = net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, net.minecraft.world.item.alchemy.Potions.HEALING);
+            inv.setItem(9, vanilla.copy());
+            inv.setItem(10, vanilla.copy());
+            inv.setItem(11, Persona.spellItem(Persona.Spell.values()[0]));
+            inv.setItem(12, Persona.spellItem(Persona.Spell.values()[0]));
+            Stacking.tidy(p());
+            check(inv.getItem(9).getCount() == 2 && inv.getItem(10).isEmpty() && inv.getItem(9).getMaxStackSize() == Stacking.MAX, "two potions merge into one stack of up to 16");
+            check(inv.getItem(11).getCount() == 1 && inv.getItem(12).getCount() == 1 && inv.getItem(11).getMaxStackSize() == 1, "spells stay one per slot");
+            check(Loot.potion(net.minecraft.world.item.alchemy.Potions.HEALING, true).getMaxStackSize() == Stacking.MAX, "shop and loot potions stack");
+            for (int i = 9; i <= 12; i++) inv.setItem(i, ItemStack.EMPTY);
+        }
         // The Crawler's Map: handed out on arrival, showing only what the party has found.
         check(f.mapId != null && Minimap.has(p(), f), "Crawler's Map handed out");
         check(f.mapId != null && f.level.getMapData(f.mapId).locked, "map is locked (no real terrain painted)");

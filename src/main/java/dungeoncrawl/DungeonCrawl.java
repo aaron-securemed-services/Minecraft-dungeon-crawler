@@ -157,6 +157,7 @@ public class DungeonCrawl implements ModInitializer {
 
         // Monsters and traders left in the world by a floor that is no longer running (the game was closed
         // mid-fight, or the floor collapsed while its chunks were unloaded) are cleared away when they load.
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> Atmosphere.onChunkLoad(level, chunk));
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (!world.dimension().equals(DUNGEON) || !entity.entityTags().contains(Floor.MOB_TAG)) return;
             for (String t : entity.entityTags()) {
