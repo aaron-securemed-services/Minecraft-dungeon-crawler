@@ -15,10 +15,12 @@ Overseer comments on your performance.
 
 ## What's in it
 
+- **Fixed in 0.11.1: saved crawls survive closing the game.** Before, Save and Quit lost the crawl
+  and you had to start again from floor 1 (your level, followers and items were kept).
 - **New in 0.11.0: every floor looks different, and potions stack.** Each floor has its own
   atmosphere built in (fog, water colour, torchlight tint, drifting spores, ash or snow, ambient
   sounds and music), with no extra mods needed. A **one-click modpack**,
-  [`downloads/dungeon-crawl-0.11.0.mrpack`](downloads/dungeon-crawl-0.11.0.mrpack), adds Sodium, Iris
+  [`downloads/dungeon-crawl-0.11.1.mrpack`](downloads/dungeon-crawl-0.11.1.mrpack), adds Sodium, Iris
   and the Complementary Reimagined shaders for shadows and reflections: open it in the free
   [Modrinth App](https://modrinth.com/app). Potions and other consumables now stack up to 16 per
   slot, like bread (spells still take one slot each).
@@ -139,7 +141,7 @@ Fabric is the free mod loader that lets Minecraft run mods.
 1. **Fabric API**, a helper library this mod needs. Go to
    <https://modrinth.com/mod/fabric-api>, open the **Versions** tab, filter to game version
    **26.3** and loader **Fabric**, and download the top file. Its name ends in `+26.3.jar`.
-2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.11.0.jar`](downloads/dungeon-crawl-0.11.0.jar).
+2. **Dungeon Crawl**, this mod: [`downloads/dungeon-crawl-0.11.1.jar`](downloads/dungeon-crawl-0.11.1.jar).
    On GitHub, open the file and click the download button (down arrow) at the top right of the
    file box.
 
@@ -197,7 +199,7 @@ Each computer does steps 1 to 5 above. The differences between Mac and Windows:
 | Java (step 1) | Install from adoptium.net: **aarch64** for Apple M-chip Macs, **x64** for Intel | Usually not needed; install only if the Fabric installer asks |
 | Fabric installer (step 2) | **Download universal jar** | **Download for Windows** (.exe) |
 | Mods folder (step 4) | Finder → **Shift + Command + G** → `~/Library/Application Support/minecraft/mods` | **Windows + R** → `%appdata%\.minecraft\mods` |
-| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.11.0.jar` | the same two files |
+| What goes in `mods` | the Fabric API `.jar` and `dungeon-crawl-0.11.1.jar` | the same two files |
 
 **Every computer must have exactly the same files in `mods`, including the same Dungeon Crawl
 version**, or players can't join. The easiest way is to copy the two `.jar` files from the host's
