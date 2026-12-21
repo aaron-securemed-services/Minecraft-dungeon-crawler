@@ -142,16 +142,21 @@ public final class Floor {
 
     /** Rooms per side: 4x4 on floor 1, one more every two floors, up to 12x12 (144 rooms) on floors 17 and 18. */
     public static int gridFor(int number) {
-        return Math.min(4 + (number - 1) / 2, 12);
+        // Five times wider than the old 4-to-12 grid of small rooms: 11 by 11 big rooms on floor 1
+        // (about 500 blocks across) up to 26 by 26 on floor 18 (about 1,170 blocks).
+        return Math.min(11 + (number - 1) * 15 / 17, 26);
     }
 
+    /** Room for the widest floor plus a margin, so neighbouring floors never touch. */
+    static final int SPACING = 2048;
+
     /**
-     * Seconds before a floor collapses: 15 minutes plus 90 seconds a room, scaled by /crawl timer.
-     * About 40 minutes on floor 1, two hours around floor 10 and nearly four hours on floor 18.
+     * Seconds before a floor collapses: 15 minutes plus 20 seconds a room, scaled by /crawl timer.
+     * About 55 minutes on floor 1, two and a half hours around floor 10 and about four hours on floor 18.
      */
     public static int secondsFor(int number) {
         int grid = gridFor(number);
-        return (int) ((15 * 60 + grid * grid * 90) * (Store.timerPercent() / 100.0));
+        return (int) ((15 * 60 + grid * grid * 20) * (Store.timerPercent() / 100.0));
     }
 
     public Floor(Run run, int number) {
@@ -170,7 +175,7 @@ public final class Floor {
         // Every floor this run builds gets its own patch of ground, even a rebuilt one, so leftovers of an
         // old floor (blocks or monsters in unloaded chunks) can never turn up inside a new one.
         this.slot = saved != null ? saved.slot : run.nextSlot();
-        this.origin = new BlockPos(slot * 1024, BASE_Y, run.index * 1024);
+        this.origin = new BlockPos(slot * SPACING, BASE_Y, run.index * SPACING);
         this.rooms = new Room[grid][grid];
         this.east = new boolean[grid][grid];
         this.south = new boolean[grid][grid];
@@ -316,8 +321,8 @@ public final class Floor {
         for (Room[] row : rooms) for (Room r : row) if (r.type == RoomType.MONSTER) rest.add(r);
         Collections.shuffle(rest, new java.util.Random(rng.nextLong()));
         int i = 0;
-        // Rest stops spread along the way to the stairs: one on mid-sized floors, up to six on the huge ones.
-        int stops = rest.size() < 10 ? 0 : Math.min(6, 1 + rest.size() / 30);
+        // Rest stops spread along the way to the stairs: about one per 40 rooms, up to twelve.
+        int stops = rest.size() < 10 ? 0 : Math.min(12, 1 + rest.size() / 40);
         for (int k = 1; k <= stops && !rest.isEmpty(); k++) {
             int want = max * k / (stops + 1);
             Room best = rest.get(0);
@@ -340,7 +345,7 @@ public final class Floor {
             for (Room r : row) {
                 if (r.type == RoomType.MONSTER || r.type == RoomType.TREASURE) {
                     int count = 3 + number / 2 + rng.nextInt(3) + (r.type == RoomType.TREASURE ? 1 : 0);
-                    r.planned = Math.min(14, (int) Math.round(count * partyScale)) + (r.district ? 1 : 0);
+                    r.planned = Math.min(18, (int) Math.round(count * 1.3 * partyScale)) + (r.district ? 1 : 0);
                 } else if (r.type == RoomType.BOSS) {
                     r.planned = 1 + Math.min(8, (int) Math.round((1 + number / 3) * partyScale));
                 }
