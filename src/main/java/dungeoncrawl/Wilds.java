@@ -270,32 +270,28 @@ final class Wilds {
         return depth;
     }
 
-    /** Digs and fills the pools, builds the submarine, and lays out the raptor nests. */
-    static void build(Floor f) {
+    /** Digs and fills one room's pools, builds the submarine, and lays out the raptor nests. */
+    static void buildRoom(Floor f, Floor.Room room) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int y0 = Floor.BASE_Y;
-        for (Floor.Room[] row : f.rooms) {
-            for (Floor.Room room : row) {
-                int ox = room.min.getX(), oz = room.min.getZ();
-                if (room.event == NEST) {
-                    for (int[] c : new int[][]{{2, 2}, {Floor.ROOM - 3, 2}, {2, Floor.ROOM - 3}, {Floor.ROOM - 3, Floor.ROOM - 3}, {3, 2}, {2, 3}}) {
-                        f.level.setBlock(pos.set(ox + c[0], y0 + 1, oz + c[1]), Blocks.HAY_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
-                int[][] depth = depths(room.pool);
-                if (depth == null) continue;
-                BlockState water = f.drained ? Blocks.AIR.defaultBlockState() : Blocks.WATER.defaultBlockState();
-                for (int x = 0; x < Floor.ROOM; x++) {
-                    for (int z = 0; z < Floor.ROOM; z++) {
-                        int d = depth[x][z];
-                        if (d <= 0) continue;
-                        f.level.setBlock(pos.set(ox + x, y0 - d, oz + z), ((x + z) % 5 == 0 ? Blocks.DARK_PRISMARINE : Blocks.PRISMARINE).defaultBlockState(), Block.UPDATE_CLIENTS);
-                        for (int y = y0 - d + 1; y <= y0; y++) f.level.setBlock(pos.set(ox + x, y, oz + z), water, Block.UPDATE_CLIENTS);
-                    }
-                }
-                if (room.pool == SUB) buildSub(f, room);
+        int ox = room.min.getX(), oz = room.min.getZ();
+        if (room.event == NEST) {
+            for (int[] c : new int[][]{{2, 2}, {Floor.ROOM - 3, 2}, {2, Floor.ROOM - 3}, {Floor.ROOM - 3, Floor.ROOM - 3}, {3, 2}, {2, 3}}) {
+                f.level.setBlock(pos.set(ox + c[0], y0 + 1, oz + c[1]), Blocks.HAY_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
+        int[][] depth = depths(room.pool);
+        if (depth == null) return;
+        BlockState water = f.drained ? Blocks.AIR.defaultBlockState() : Blocks.WATER.defaultBlockState();
+        for (int x = 0; x < Floor.ROOM; x++) {
+            for (int z = 0; z < Floor.ROOM; z++) {
+                int d = depth[x][z];
+                if (d <= 0) continue;
+                f.level.setBlock(pos.set(ox + x, y0 - d, oz + z), ((x + z) % 5 == 0 ? Blocks.DARK_PRISMARINE : Blocks.PRISMARINE).defaultBlockState(), Block.UPDATE_CLIENTS);
+                for (int y = y0 - d + 1; y <= y0; y++) f.level.setBlock(pos.set(ox + x, y, oz + z), water, Block.UPDATE_CLIENTS);
+            }
+        }
+        if (room.pool == SUB) buildSub(f, room);
     }
 
     /** The Akula: a hull lying in the pool with its deck at floor level, a conning tower and the pump lever. */

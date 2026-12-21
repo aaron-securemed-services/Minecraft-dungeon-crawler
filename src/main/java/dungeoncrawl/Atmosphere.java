@@ -27,7 +27,7 @@ final class Atmosphere {
         return ResourceKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DungeonCrawl.MOD_ID, theme.name().toLowerCase(Locale.ROOT)));
     }
 
-    /** Paints the floor's area (plus a chunk of margin) with its theme's biome. */
+    /** Paints the loaded part of the floor's area (plus a chunk of margin) with its theme's biome. */
     static void apply(Floor f) {
         Holder<Biome> holder = biome(f);
         if (holder == null) return;
@@ -35,7 +35,10 @@ final class Atmosphere {
         int[] b = chunkBounds(f);
         for (int cx = b[0]; cx <= b[2]; cx++) {
             for (int cz = b[1]; cz <= b[3]; cz++) {
-                ChunkAccess chunk = f.level.getChunk(cx, cz);
+                // Only chunks already loaded: the rest are painted by onChunkLoad as the floor is built or
+                // visited. Forcing a huge floor's thousands of chunks to load here froze the game for seconds.
+                ChunkAccess chunk = f.level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
                 paint(chunk, holder);
                 changed.add(chunk);
             }
