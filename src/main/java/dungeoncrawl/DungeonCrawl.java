@@ -191,6 +191,7 @@ public class DungeonCrawl implements ModInitializer {
             Persona.tick(server);
             SelfTest.tick(server);
             Demo.tick();
+            Organize.tick(server);
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -381,6 +382,8 @@ public class DungeonCrawl implements ModInitializer {
                         .then(Commands.literal("version").executes(DungeonCrawl::version))
                         .then(Commands.literal("journal").executes(DungeonCrawl::journal))
                         .then(Commands.literal("map").executes(DungeonCrawl::map))
+                        .then(Commands.literal("organize").executes(DungeonCrawl::organize))
+                        .then(Commands.literal("sort").executes(DungeonCrawl::organize))
                         .then(Commands.literal("monsters").executes(DungeonCrawl::monsters))
                         .then(Commands.literal("companion")
                                 .executes(DungeonCrawl::companions)
@@ -497,6 +500,7 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl spell", "get your spell items back if you lost them"},
                 {"/crawl stats", "your stats, points to spend, achievements"},
                 {"/crawl hud", "turn the side panel on or off"},
+                {"/crawl organize", "merge duplicates and sort your backpack (or click the hopper in your crafting grid)"},
                 {"/crawl alchemy", "brew potions (needs an Alchemy Table, in a safe room)"},
                 {"/crawl workshop <table>", "use your sapper, armorer or kitchen table (or click it in a safe room)"},
                 {"/crawl monsters", "every kind of monster the dungeon knows"},
@@ -703,6 +707,13 @@ public class DungeonCrawl implements ModInitializer {
         src.sendSuccess(() -> text(" /crawl companion add <fighter|cat|raptor> <name>", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion skin <name> <skin>   (see SKINS.md)", ChatFormatting.GRAY), false);
         src.sendSuccess(() -> text(" /crawl companion remove <name>", ChatFormatting.GRAY), false);
+        return 1;
+    }
+
+    private static int organize(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, "Only a player has an inventory to organize.");
+        Organize.organize(player);
         return 1;
     }
 
