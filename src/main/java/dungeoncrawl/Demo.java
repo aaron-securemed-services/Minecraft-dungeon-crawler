@@ -199,13 +199,23 @@ final class Demo {
     /** Screenshots of the bigger rooms: inside a fight room, from a walkway, a corridor, a safe room, and from above. */
     private static void roomsTour() {
         step(120, () -> {});
-        for (int k = 0; k < 2; k++) {
-            final String tag = k == 0 ? "floor01" : "floor03";
-            if (k == 1) {
-                step(5, () -> run().skipFloor(p()));
-                step(80, () -> run().skipFloor(p()));
-                step(160, () -> {});
+        String only = System.getenv("DUNGEONCRAWL_DEMO_FLOORS");
+        int[] floors = only == null ? new int[]{1, 3} : java.util.Arrays.stream(only.split(",")).mapToInt(Integer::parseInt).toArray();
+        int at = 1;
+        for (int k = 0; k < floors.length; k++) {
+            final String tag = String.format("floor%02d", floors[k]);
+            for (; at < floors[k]; at++) {
+                step(5, () -> {
+                    // The race and class must be picked before leaving their floor.
+                    if (floor().number == Persona.PICK_FLOOR) {
+                        cmd("crawl race ogrekin");
+                        cmd("crawl class duelist");
+                    }
+                    run().skipFloor(p());
+                });
+                step(200, () -> {});
             }
+            if (k > 0 || floors[k] > 1) step(160, () -> {});
             Floor.Room[] room = new Floor.Room[1];
             // A fight room seen from just inside its west door, at standing height.
             step(5, () -> {

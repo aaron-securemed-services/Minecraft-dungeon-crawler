@@ -565,9 +565,11 @@ public final class Floor {
                 return;
             }
             // Two rings of tall columns to fight around.
+            boolean rails = theme.railYard();
             for (int[] c : new int[][]{{9, 9}, {ROOM - 10, 9}, {9, ROOM - 10}, {ROOM - 10, ROOM - 10},
                     {MID, 6}, {MID, ROOM - 7}, {6, MID}, {ROOM - 7, MID}}) {
-                if (rng.nextInt(3) == 0) continue;
+                // Rail yards: only the four outer columns, which stand between the tracks, and always.
+                if (rails ? c[0] == MID || c[1] == MID : rng.nextInt(3) == 0) continue;
                 for (int dx = 0; dx <= 1; dx++) {
                     for (int dz = 0; dz <= 1; dz++) {
                         int roof = ceilingAt(room, c[0] + dx, c[1] + dz);
@@ -577,6 +579,8 @@ public final class Floor {
             }
             if (theme.caves()) {
                 caveDressing(pos, room);
+            } else if (rails) {
+                railYard(pos, room, top);
             } else if (rng.nextInt(2) == 0 && room.pool == 0) {
                 room.ledge = true;
                 ledge(pos, room, top);
@@ -619,6 +623,59 @@ public final class Floor {
                     int h = (dx == 0 && dz == 0) ? 2 + rng.nextInt(2) : rng.nextInt(2);
                     for (int y = BASE_Y + 1; y <= BASE_Y + h; y++) set(pos, ox + x, y, oz + z, rng.nextInt(3) == 0 ? rock2 : rock);
                 }
+            }
+        }
+    }
+
+    /** Track lines across a rail-yard room, as distances from its north wall. */
+    static final int[] TRACKS = {5, 13, ROOM - 14, ROOM - 6};
+
+    /**
+     * A rail-yard shed: four tracks on gravel beds running east to west, iron girders under the roof, and
+     * two or three stranded train cars standing on the tracks as cover. Cars keep clear of the doorways.
+     */
+    private void railYard(BlockPos.MutableBlockPos pos, Room room, int top) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState bed = Blocks.GRAVEL.defaultBlockState();
+        BlockState rail = Blocks.RAIL.defaultBlockState();
+        BlockState girder = Blocks.IRON_BARS.defaultBlockState();
+        for (int t : TRACKS) {
+            for (int x = 1; x < ROOM - 1; x++) {
+                set(pos, ox + x, BASE_Y, oz + t, bed);
+                set(pos, ox + x, BASE_Y + 1, oz + t, rail);
+            }
+        }
+        for (int x = 4; x < ROOM - 2; x += 6) {
+            for (int z = 1; z < ROOM - 1; z++) set(pos, ox + x, top - 1, oz + z, girder);
+        }
+        BlockState[] paint = {Blocks.CONCRETE.red().defaultBlockState(), Blocks.CONCRETE.blue().defaultBlockState(),
+                Blocks.CONCRETE.gray().defaultBlockState(), Blocks.CONCRETE.green().defaultBlockState()};
+        BlockState roofBlock = Blocks.IRON_BLOCK.defaultBlockState();
+        BlockState glass = Blocks.GLASS_PANE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int cars = 2 + rng.nextInt(2);
+        for (int k = 0; k < cars; k++) {
+            int t = TRACKS[rng.nextInt(TRACKS.length)];
+            int len = 7 + rng.nextInt(3);
+            // Either the west or east half of the room, never across the middle where the doors line up.
+            int x0 = rng.nextBoolean() ? 2 : ROOM - 2 - len;
+            BlockState body = paint[rng.nextInt(paint.length)];
+            if (!level.getBlockState(pos.set(ox + x0 + 1, BASE_Y + 2, oz + t)).isAir()) continue;
+            for (int x = x0; x < x0 + len; x++) {
+                for (int z = t - 1; z <= t + 1; z++) {
+                    boolean shell = x == x0 || x == x0 + len - 1 || z != t;
+                    for (int y = BASE_Y + 1; y <= BASE_Y + 3; y++) {
+                        BlockState b = !shell ? air : (y == BASE_Y + 2 && z != t && (x - x0) % 2 == 1 ? glass : body);
+                        set(pos, ox + x, y, oz + z, b);
+                    }
+                    set(pos, ox + x, BASE_Y + 4, oz + z, roofBlock);
+                }
+            }
+            // Open doors in the middle of each long side, so the car can be walked through.
+            int dx = x0 + len / 2;
+            for (int z : new int[]{t - 1, t + 1}) {
+                set(pos, ox + dx, BASE_Y + 1, oz + z, air);
+                set(pos, ox + dx, BASE_Y + 2, oz + z, air);
             }
         }
     }
@@ -755,6 +812,10 @@ public final class Floor {
                     set(pos, wx, hallTop, wz, a == (ROOM + CELL) / 2 && w == 0 ? light : wall());
                 }
                 for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
+                if (theme.railYard() && w == 0 && !doorway) {
+                    set(pos, wx, BASE_Y, wz, Blocks.GRAVEL.defaultBlockState());
+                    set(pos, wx, BASE_Y + 1, wz, Blocks.RAIL.defaultBlockState());
+                }
             }
         }
     }
