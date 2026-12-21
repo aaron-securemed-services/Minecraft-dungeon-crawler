@@ -222,6 +222,39 @@ final class Demo {
                 DungeonCrawl.LOG.info("DEMO KEY F1");
             });
             step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_fight_room"));
+            // Cave floors: two rooms knocked together into one cavern, seen from the far wall, low and high.
+            Floor.Room[] cave = new Floor.Room[1];
+            step(20, () -> {
+                Floor f = floor();
+                cave[0] = nearest(r -> r.cx + 1 < f.grid && f.openEast[r.cx][r.cz]);
+                if (cave[0] == null) return;
+                BlockPos m = cave[0].min;
+                p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+                look(new Vec3(m.getX() + 2.5, m.getY() + 1, m.getZ() + Floor.MID + 0.5), -90f, 0f);
+            });
+            step(60, () -> {
+                if (cave[0] == null) return;
+                freeze();
+                Floor.Room next = floor().rooms[cave[0].cx + 1][cave[0].cz];
+                if (!next.activated) next.seen = true;
+                p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                BlockPos m = cave[0].min;
+                // Clear the monsters out of the way for this one: it is about the space.
+                for (UUID id : floor().mobRooms.keySet()) {
+                    Mob mob = floor().loaded(id);
+                    if (mob != null && mob.distanceToSqr(Vec3.atCenterOf(cave[0].center())) < 40 * 40) mob.discard();
+                }
+                aim(new Vec3(m.getX() + 1.5, m.getY() + 4, m.getZ() + Floor.MID + 0.5),
+                        new Vec3(m.getX() + Floor.CELL + Floor.ROOM - 2, m.getY() + 7, m.getZ() + Floor.MID + 0.5));
+            });
+            step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_cavern"));
+            step(20, () -> {
+                if (cave[0] == null) return;
+                BlockPos m = cave[0].min;
+                aim(new Vec3(m.getX() + 1.5, m.getY() + 13, m.getZ() + Floor.MID + 0.5),
+                        new Vec3(m.getX() + Floor.CELL + Floor.MID, m.getY() + 1, m.getZ() + Floor.MID + 0.5));
+            });
+            step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_cavern_high"));
             // A room with the walkway, seen from the walkway in one corner.
             step(20, () -> {
                 p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);

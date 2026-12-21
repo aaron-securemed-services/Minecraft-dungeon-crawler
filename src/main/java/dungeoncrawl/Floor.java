@@ -111,6 +111,8 @@ public final class Floor {
     final Room[][] rooms;
     final boolean[][] east;
     final boolean[][] south;
+    /** Corridors that are instead knocked through full width, joining two rooms into one cavern (cave floors). */
+    final boolean[][] openEast, openSouth;
     Room start;
     Room bossRoom;
 
@@ -181,6 +183,8 @@ public final class Floor {
         this.rooms = new Room[grid][grid];
         this.east = new boolean[grid][grid];
         this.south = new boolean[grid][grid];
+        this.openEast = new boolean[grid][grid];
+        this.openSouth = new boolean[grid][grid];
         for (int x = 0; x < grid; x++) for (int z = 0; z < grid; z++) rooms[x][z] = new Room(x, z);
 
         layout();
@@ -341,6 +345,15 @@ public final class Floor {
             for (int d = 0; d < districts && i < rest.size(); d++, i++) rest.get(i).district = true;
         }
         Wilds.plan(this);
+        if (theme.caves()) {
+            // Half the links between fight rooms are knocked through, so rooms run together into big caverns.
+            for (int x = 0; x < grid; x++) {
+                for (int z = 0; z < grid; z++) {
+                    if (x + 1 < grid && east[x][z] && fights(rooms[x][z]) && fights(rooms[x + 1][z]) && rng.nextInt(2) == 0) openEast[x][z] = true;
+                    if (z + 1 < grid && south[x][z] && fights(rooms[x][z]) && fights(rooms[x][z + 1]) && rng.nextInt(2) == 0) openSouth[x][z] = true;
+                }
+            }
+        }
         int party = Math.max(1, run.aliveCount());
         double partyScale = 1.0 + 0.4 * (party - 1);
         for (Room[] row : rooms) {
@@ -354,6 +367,24 @@ public final class Floor {
                 totalMonsters += r.planned;
             }
         }
+    }
+
+    private static boolean fights(Room r) {
+        return (r.type == RoomType.MONSTER || r.type == RoomType.TREASURE) && r.pool == 0;
+    }
+
+    /**
+     * Height of the ceiling over one spot of a room. Flat for most floors; cave floors get a rough dome
+     * up to 10 blocks higher in the middle.
+     */
+    private int ceilingAt(Room room, int x, int z) {
+        int top = BASE_Y + ROOM_HEIGHT + 1;
+        if (!theme.caves() || room.isHaven()) return top;
+        double dx = (x - MID) / (double) MID, dz = (z - MID) / (double) MID;
+        double d = Math.min(1.0, Math.sqrt(dx * dx + dz * dz) / 1.15);
+        // A cheap, repeatable lumpiness so the dome isn't a perfect bowl.
+        int h = ((room.cx * 31 + room.cz * 17 + x * 7 + z * 13) * 2654435761L >>> 28) % 3 == 0 ? 1 : 0;
+        return top + (int) Math.round(10 * (1 - d * d)) + h;
     }
 
     private void connect(int ax, int az, int bx, int bz) {
@@ -400,120 +431,228 @@ public final class Floor {
         return theme.walls.get(rng.nextInt(theme.walls.size())).defaultBlockState();
     }
 
+    private static final List<Block> ROCK = List.of(Blocks.STONE, Blocks.STONE, Blocks.ANDESITE, Blocks.TUFF, Blocks.COBBLESTONE, Blocks.DEEPSLATE);
+
+    /** Raw cavern rock, for the upper walls and domes of cave floors. */
+    private BlockState rock() {
+        return ROCK.get(rng.nextInt(ROCK.size())).defaultBlockState();
+    }
+
     private BlockState ground(Room room) {
         if (room != null && room.isHaven()) return Blocks.SMOOTH_QUARTZ.defaultBlockState();
         return theme.floors.get(rng.nextInt(theme.floors.size())).defaultBlockState();
     }
 
+    /** Blocks still to place, built a few at a time each tick so a huge floor never freezes the game. */
+    private final ArrayDeque<Runnable> pendingBuild = new ArrayDeque<>();
+    private boolean[][] built;
+
+    /** True while parts of the floor are still being built. */
+    public boolean building() {
+        return !pendingBuild.isEmpty();
+    }
+
+    /** Builds everything still waiting, at once. */
+    public void finishBuilding() {
+        while (!pendingBuild.isEmpty()) pendingBuild.poll().run();
+    }
+
+    /**
+     * Builds the start room straight away and queues the rest, nearest rooms first. A corridor is carved only
+     * once the rooms at both ends stand, so nobody can walk into a part that isn't there yet.
+     */
     private void build() {
+        pendingBuild.clear();
+        built = new boolean[grid][grid];
+        int[][] dist = distancesFrom(start.cx, start.cz);
+        List<Room> order = new ArrayList<>();
+        for (Room[] row : rooms) for (Room r : row) order.add(r);
+        order.sort(java.util.Comparator.comparingInt(r -> dist[r.cx][r.cz]));
+        for (Room r : order) pendingBuild.add(() -> {
+            buildRoom(r);
+            Wilds.buildRoom(this, r);
+            built[r.cx][r.cz] = true;
+            int cx = r.cx, cz = r.cz;
+            if (cx + 1 < grid && east[cx][cz] && built[cx + 1][cz]) buildHall(cx, cz, true);
+            if (cx > 0 && east[cx - 1][cz] && built[cx - 1][cz]) buildHall(cx - 1, cz, true);
+            if (cz + 1 < grid && south[cx][cz] && built[cx][cz + 1]) buildHall(cx, cz, false);
+            if (cz > 0 && south[cx][cz - 1] && built[cx][cz - 1]) buildHall(cx, cz - 1, false);
+        });
+        pendingBuild.poll().run();
+        // The automated tests and the screenshot tour jump all over the floor straight away.
+        // (DUNGEONCRAWL_GRADUAL keeps the gradual build on for them, to test it.)
+        if ((System.getenv("DUNGEONCRAWL_SELFTEST") != null || Demo.enabled()) && System.getenv("DUNGEONCRAWL_GRADUAL") == null) finishBuilding();
+    }
+
+    /** Places queued parts of the floor for up to {@code budgetNanos} of this tick. */
+    private void buildSome(long budgetNanos) {
+        long until = System.nanoTime() + budgetNanos;
+        while (!pendingBuild.isEmpty() && System.nanoTime() < until) pendingBuild.poll().run();
+    }
+
+    private void buildRoom(Room room) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState light = theme.light.defaultBlockState();
         int top = BASE_Y + ROOM_HEIGHT + 1;
+        int ox = room.min.getX(), oz = room.min.getZ();
+        for (int x = 0; x < ROOM; x++) {
+            for (int z = 0; z < ROOM; z++) {
+                boolean edge = x == 0 || z == 0 || x == ROOM - 1 || z == ROOM - 1;
+                if (room.isHaven() && theme.dinerSafeRooms()) {
+                    // Diner-style checkerboard floor in the early safe rooms.
+                    set(pos, ox + x, BASE_Y, oz + z, ((x + z) % 2 == 0 ? Blocks.CONCRETE.red() : Blocks.CONCRETE.white()).defaultBlockState());
+                } else {
+                    set(pos, ox + x, BASE_Y, oz + z, ground(room));
+                }
+                boolean cave = theme.caves() && !room.isHaven();
+                int roof = edge ? (cave ? top + 11 : top) : ceilingAt(room, x, z);
+                set(pos, ox + x, roof, oz + z, cave ? rock() : wall());
+                // Cave rooms: built walls up to the old ceiling height, raw rock above, as if dug into a cavern.
+                for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + x, y, oz + z, edge ? (cave && y >= top ? rock() : wall()) : air);
+            }
+        }
+        // Ceiling lights every 8 blocks, wall lights low and high, and the old corner floor lights.
+        for (int x = 4; x < ROOM - 2; x += 8) {
+            for (int z = 4; z < ROOM - 2; z += 8) set(pos, ox + x, ceilingAt(room, x, z), oz + z, light);
+        }
+        for (int a = 4; a < ROOM - 2; a += 6) {
+            for (int y : new int[]{BASE_Y + 3, BASE_Y + LEDGE_Y + 3}) {
+                set(pos, ox + a, y, oz, light);
+                set(pos, ox + a, y, oz + ROOM - 1, light);
+                set(pos, ox, y, oz + a, light);
+                set(pos, ox + ROOM - 1, y, oz + a, light);
+            }
+        }
+        for (int[] c : new int[][]{{1, 1}, {1, ROOM - 2}, {ROOM - 2, 1}, {ROOM - 2, ROOM - 2}}) {
+            set(pos, ox + c[0], BASE_Y, oz + c[1], light);
+        }
+        if (room.isHaven()) {
+            BlockState beacon = Blocks.SEA_LANTERN.defaultBlockState();
+            for (int[] c : new int[][]{{MID, 2}, {MID, ROOM - 3}, {2, MID}, {ROOM - 3, MID}}) set(pos, ox + c[0], BASE_Y, oz + c[1], beacon);
+            // The crawlers' corner: a crafting table for bombs and a barrel that opens your locker.
+            set(pos, ox + MID, BASE_Y + 1, oz + MID - 4, Blocks.CRAFTING_TABLE.defaultBlockState());
+            set(pos, ox + MID, BASE_Y + 1, oz + MID + 4, Blocks.BARREL.defaultBlockState());
+            set(pos, ox + MID - 3, BASE_Y + 1, oz + MID - 4, Blocks.BREWING_STAND.defaultBlockState());
+            // The other safe-room tables you can buy: sapper's bench, armorer's table and kitchen.
+            set(pos, ox + MID + 3, BASE_Y + 1, oz + MID - 4, Blocks.FLETCHING_TABLE.defaultBlockState());
+            set(pos, ox + MID - 3, BASE_Y + 1, oz + MID + 4, Blocks.SMITHING_TABLE.defaultBlockState());
+            set(pos, ox + MID + 3, BASE_Y + 1, oz + MID + 4, Blocks.SMOKER.defaultBlockState());
+            // The level-up altar: right-click to spend stat points with the mouse.
+            set(pos, ox + MID - 5, BASE_Y + 1, oz + MID - 5, Blocks.ENCHANTING_TABLE.defaultBlockState());
+        } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
+            BlockState pillar = theme.pillar.defaultBlockState();
+            // Two rings of tall columns to fight around.
+            for (int[] c : new int[][]{{9, 9}, {ROOM - 10, 9}, {9, ROOM - 10}, {ROOM - 10, ROOM - 10},
+                    {MID, 6}, {MID, ROOM - 7}, {6, MID}, {ROOM - 7, MID}}) {
+                if (rng.nextInt(3) == 0) continue;
+                for (int dx = 0; dx <= 1; dx++) {
+                    for (int dz = 0; dz <= 1; dz++) {
+                        int roof = ceilingAt(room, c[0] + dx, c[1] + dz);
+                        for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, pillar);
+                    }
+                }
+            }
+            if (theme.caves()) {
+                caveDressing(pos, room);
+            } else if (rng.nextInt(2) == 0 && room.pool == 0) {
+                room.ledge = true;
+                ledge(pos, room, top);
+            }
+        } else if (room.type == RoomType.BOSS) {
+            setStairs(stairsOpen);
+        }
+    }
 
-        for (Room[] row : rooms) {
-            for (Room room : row) {
-                int ox = room.min.getX(), oz = room.min.getZ();
-                for (int x = 0; x < ROOM; x++) {
-                    for (int z = 0; z < ROOM; z++) {
-                        boolean edge = x == 0 || z == 0 || x == ROOM - 1 || z == ROOM - 1;
-                        if (room.isHaven() && theme.dinerSafeRooms()) {
-                            // Diner-style checkerboard floor in the early safe rooms.
-                            set(pos, ox + x, BASE_Y, oz + z, ((x + z) % 2 == 0 ? Blocks.CONCRETE.red() : Blocks.CONCRETE.white()).defaultBlockState());
-                        } else {
-                            set(pos, ox + x, BASE_Y, oz + z, ground(room));
-                        }
-                        set(pos, ox + x, top, oz + z, wall());
-                        for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + x, y, oz + z, edge ? wall() : air);
-                    }
-                }
-                // Ceiling lights every 8 blocks, wall lights low and high, and the old corner floor lights.
-                for (int x = 4; x < ROOM - 2; x += 8) {
-                    for (int z = 4; z < ROOM - 2; z += 8) set(pos, ox + x, top, oz + z, light);
-                }
-                for (int a = 4; a < ROOM - 2; a += 6) {
-                    for (int y : new int[]{BASE_Y + 3, BASE_Y + LEDGE_Y + 3}) {
-                        set(pos, ox + a, y, oz, light);
-                        set(pos, ox + a, y, oz + ROOM - 1, light);
-                        set(pos, ox, y, oz + a, light);
-                        set(pos, ox + ROOM - 1, y, oz + a, light);
-                    }
-                }
-                for (int[] c : new int[][]{{1, 1}, {1, ROOM - 2}, {ROOM - 2, 1}, {ROOM - 2, ROOM - 2}}) {
-                    set(pos, ox + c[0], BASE_Y, oz + c[1], light);
-                }
-                if (room.isHaven()) {
-                    BlockState beacon = Blocks.SEA_LANTERN.defaultBlockState();
-                    for (int[] c : new int[][]{{MID, 2}, {MID, ROOM - 3}, {2, MID}, {ROOM - 3, MID}}) set(pos, ox + c[0], BASE_Y, oz + c[1], beacon);
-                    // The crawlers' corner: a crafting table for bombs and a barrel that opens your locker.
-                    set(pos, ox + MID, BASE_Y + 1, oz + MID - 4, Blocks.CRAFTING_TABLE.defaultBlockState());
-                    set(pos, ox + MID, BASE_Y + 1, oz + MID + 4, Blocks.BARREL.defaultBlockState());
-                    set(pos, ox + MID - 3, BASE_Y + 1, oz + MID - 4, Blocks.BREWING_STAND.defaultBlockState());
-                    // The other safe-room tables you can buy: sapper's bench, armorer's table and kitchen.
-                    set(pos, ox + MID + 3, BASE_Y + 1, oz + MID - 4, Blocks.FLETCHING_TABLE.defaultBlockState());
-                    set(pos, ox + MID - 3, BASE_Y + 1, oz + MID + 4, Blocks.SMITHING_TABLE.defaultBlockState());
-                    set(pos, ox + MID + 3, BASE_Y + 1, oz + MID + 4, Blocks.SMOKER.defaultBlockState());
-                    // The level-up altar: right-click to spend stat points with the mouse.
-                    set(pos, ox + MID - 5, BASE_Y + 1, oz + MID - 5, Blocks.ENCHANTING_TABLE.defaultBlockState());
-                } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
-                    BlockState pillar = theme.pillar.defaultBlockState();
-                    // Two rings of tall columns to fight around.
-                    for (int[] c : new int[][]{{9, 9}, {ROOM - 10, 9}, {9, ROOM - 10}, {ROOM - 10, ROOM - 10},
-                            {MID, 6}, {MID, ROOM - 7}, {6, MID}, {ROOM - 7, MID}}) {
-                        if (rng.nextInt(3) == 0) continue;
-                        for (int dx = 0; dx <= 1; dx++) {
-                            for (int dz = 0; dz <= 1; dz++) {
-                                for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, pillar);
-                            }
-                        }
-                    }
-                    if (rng.nextInt(2) == 0 && room.pool == 0) {
-                        room.ledge = true;
-                        ledge(pos, room, top);
-                    }
-                } else if (room.type == RoomType.BOSS) {
-                    setStairs(false);
+    /**
+     * Stalactites hanging from the dome and rock heaps along the walls, kept clear of the doorways and the
+     * middle of the room so the fighting space stays open.
+     */
+    private void caveDressing(BlockPos.MutableBlockPos pos, Room room) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState drip = Blocks.DRIPSTONE_BLOCK.defaultBlockState();
+        for (int i = 0; i < 10; i++) {
+            int x = 3 + rng.nextInt(ROOM - 6), z = 3 + rng.nextInt(ROOM - 6);
+            int roof = ceilingAt(room, x, z);
+            int len = 2 + rng.nextInt(5);
+            for (int y = roof - 1; y >= roof - len && y > BASE_Y + 4; y--) set(pos, ox + x, y, oz + z, drip);
+        }
+        BlockState rock = Blocks.MOSSY_COBBLESTONE.defaultBlockState();
+        BlockState rock2 = Blocks.COBBLESTONE.defaultBlockState();
+        for (int i = 0; i < 5; i++) {
+            boolean alongX = rng.nextBoolean();
+            int along = 3 + rng.nextInt(ROOM - 6);
+            if (Math.abs(along - MID) <= HALL_HALF + 3) continue;
+            int in = 2 + rng.nextInt(3);
+            int side = rng.nextBoolean() ? in : ROOM - 1 - in;
+            int cx = alongX ? along : side, cz = alongX ? side : along;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int x = cx + dx, z = cz + dz;
+                    if (x < 1 || z < 1 || x > ROOM - 2 || z > ROOM - 2) continue;
+                    int h = (dx == 0 && dz == 0) ? 2 + rng.nextInt(2) : rng.nextInt(2);
+                    for (int y = BASE_Y + 1; y <= BASE_Y + h; y++) set(pos, ox + x, y, oz + z, rng.nextInt(3) == 0 ? rock2 : rock);
                 }
             }
         }
+    }
 
+    /** Knocks the wall between two cave rooms through, nearly full width, and roofs over the gap. */
+    private void buildOpening(int cx, int cz, boolean eastward) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int top = BASE_Y + ROOM_HEIGHT + 1;
+        BlockPos min = rooms[cx][cz].min;
+        int half = MID - 2;
+        for (int a = ROOM - 1; a <= CELL; a++) {
+            boolean doorway = a == ROOM - 1 || a == CELL;
+            for (int w = -half - 1; w <= half + 1; w++) {
+                int wx = eastward ? min.getX() + a : min.getX() + MID + w;
+                int wz = eastward ? min.getZ() + MID + w : min.getZ() + a;
+                boolean side = Math.abs(w) == half + 1;
+                if (doorway && side) continue;
+                if (!doorway) {
+                    set(pos, wx, BASE_Y, wz, ground(null));
+                    set(pos, wx, top, wz, wall());
+                }
+                for (int y = BASE_Y + 1; y < top; y++) set(pos, wx, y, wz, side ? wall() : air);
+            }
+        }
+        // Torches of the theme's light along the arch so the gap isn't a dark band.
+        BlockState light = theme.light.defaultBlockState();
+        int mid = (ROOM + CELL) / 2;
+        for (int w : new int[]{-half + 3, 0, half - 3}) {
+            int wx = eastward ? min.getX() + mid : min.getX() + MID + w;
+            int wz = eastward ? min.getZ() + MID + w : min.getZ() + mid;
+            set(pos, wx, top, wz, light);
+        }
+    }
+
+    /** The corridor east (or south) out of the room in cell cx, cz. */
+    private void buildHall(int cx, int cz, boolean eastward) {
+        if (eastward ? openEast[cx][cz] : openSouth[cx][cz]) {
+            buildOpening(cx, cz, eastward);
+            return;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState light = theme.light.defaultBlockState();
         int hallTop = BASE_Y + HALL_HEIGHT + 1;
-        for (int cx = 0; cx < grid; cx++) {
-            for (int cz = 0; cz < grid; cz++) {
-                BlockPos min = rooms[cx][cz].min;
-                if (east[cx][cz]) {
-                    for (int x = ROOM - 1; x <= CELL; x++) {
-                        boolean doorway = x == ROOM - 1 || x == CELL;
-                        for (int w = -HALL_HALF - 1; w <= HALL_HALF + 1; w++) {
-                            int wx = min.getX() + x, wz = min.getZ() + MID + w;
-                            boolean side = Math.abs(w) == HALL_HALF + 1;
-                            if (doorway && side) continue;
-                            if (!doorway) {
-                                set(pos, wx, BASE_Y, wz, ground(null));
-                                set(pos, wx, hallTop, wz, x == (ROOM + CELL) / 2 && w == 0 ? light : wall());
-                            }
-                            for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
-                        }
-                    }
+        BlockPos min = rooms[cx][cz].min;
+        for (int a = ROOM - 1; a <= CELL; a++) {
+            boolean doorway = a == ROOM - 1 || a == CELL;
+            for (int w = -HALL_HALF - 1; w <= HALL_HALF + 1; w++) {
+                int wx = eastward ? min.getX() + a : min.getX() + MID + w;
+                int wz = eastward ? min.getZ() + MID + w : min.getZ() + a;
+                boolean side = Math.abs(w) == HALL_HALF + 1;
+                if (doorway && side) continue;
+                if (!doorway) {
+                    set(pos, wx, BASE_Y, wz, ground(null));
+                    set(pos, wx, hallTop, wz, a == (ROOM + CELL) / 2 && w == 0 ? light : wall());
                 }
-                if (south[cx][cz]) {
-                    for (int z = ROOM - 1; z <= CELL; z++) {
-                        boolean doorway = z == ROOM - 1 || z == CELL;
-                        for (int w = -HALL_HALF - 1; w <= HALL_HALF + 1; w++) {
-                            int wx = min.getX() + MID + w, wz = min.getZ() + z;
-                            boolean side = Math.abs(w) == HALL_HALF + 1;
-                            if (doorway && side) continue;
-                            if (!doorway) {
-                                set(pos, wx, BASE_Y, wz, ground(null));
-                                set(pos, wx, hallTop, wz, z == (ROOM + CELL) / 2 && w == 0 ? light : wall());
-                            }
-                            for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
-                        }
-                    }
-                }
+                for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
             }
         }
-        Wilds.build(this);
     }
 
     /**
@@ -629,6 +768,11 @@ public final class Floor {
 
     public void tick() {
         if (closed) return;
+        // About a third of each tick goes to building whatever of the floor isn't up yet.
+        if (!pendingBuild.isEmpty()) {
+            buildSome(15_000_000L);
+            if (pendingBuild.isEmpty()) DungeonCrawl.LOG.info("Floor {} finished building after {} ticks", number, age);
+        }
         age++;
         ticksLeft--;
         List<ServerPlayer> here = run.playersOnFloor(number, false);
