@@ -294,6 +294,7 @@ the full player guide.
 | `/crawl stats` | Shows your level, stats (with buttons to spend points), skills, followers, spells and achievements |
 | `/crawl stat <stat> [points]` | Spends stat points, in a start or safe room |
 | `/crawl hud` | Turns the side panel on or off |
+| `/crawl organize` | Merges duplicates and sorts your backpack (or click the Organize hopper in your inventory's crafting slot) |
 | `/crawl alchemy` / `/crawl brew <potion>` | Brews potions (needs an Alchemy Table, in a start or safe room) |
 | `/crawl workshop <sapper/armorer/kitchen>` | Uses one of your safe-room tables (or right-click its block in a safe room) |
 | `/crawl journal` | Gives you your Crawler's Journal |

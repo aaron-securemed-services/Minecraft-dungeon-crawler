@@ -572,6 +572,32 @@ final class SelfTest {
             check(Loot.potion(net.minecraft.world.item.alchemy.Potions.HEALING, true).getMaxStackSize() == Stacking.MAX, "shop and loot potions stack");
             for (int i = 9; i <= 12; i++) inv.setItem(i, ItemStack.EMPTY);
         }
+        // Organize: merges duplicates, tops up the hotbar, sorts the backpack by kind, never keeps the button.
+        {
+            var inv = p().getInventory();
+            java.util.List<ItemStack> saved = new java.util.ArrayList<>();
+            for (int i = 0; i < 36; i++) { saved.add(inv.getItem(i).copy()); inv.setItem(i, ItemStack.EMPTY); }
+            inv.setItem(0, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 10));
+            inv.setItem(20, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 60));
+            inv.setItem(12, new ItemStack(net.minecraft.world.item.Items.BREAD, 3));
+            inv.setItem(30, new ItemStack(net.minecraft.world.item.Items.BREAD, 4));
+            inv.setItem(35, new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+            inv.setItem(15, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 30));
+            Organize.tick(server);
+            var menu = p().inventoryMenu;
+            boolean shown = Organize.isButton(menu.getResultSlot().getItem());
+            check(shown || p().isCreative(), "Organize button sits in the empty crafting output");
+            if (shown) menu.clicked(net.minecraft.world.inventory.InventoryMenu.RESULT_SLOT, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p());
+            else Organize.organize(p());
+            check(inv.getItem(0).getCount() == 64, "hotbar stack topped up from the backpack");
+            check(inv.getItem(9).is(net.minecraft.world.item.Items.IRON_SWORD), "weapons sort first");
+            check(inv.getItem(10).is(net.minecraft.world.item.Items.BREAD) && inv.getItem(10).getCount() == 7, "duplicate bread merged");
+            check(inv.getItem(11).is(net.minecraft.world.item.Items.COBBLESTONE) && inv.getItem(11).getCount() == 36 && inv.getItem(12).isEmpty(), "blocks merged after food, rest of backpack empty");
+            boolean leaked = Organize.isButton(menu.getCarried());
+            for (int i = 0; i < inv.getContainerSize(); i++) leaked |= Organize.isButton(inv.getItem(i));
+            check(!leaked, "Organize button never ends up in the inventory");
+            for (int i = 0; i < 36; i++) inv.setItem(i, saved.get(i));
+        }
         // The Crawler's Map: handed out on arrival, showing only what the party has found.
         check(f.mapId != null && Minimap.has(p(), f), "Crawler's Map handed out");
         check(f.mapId != null && f.level.getMapData(f.mapId).locked, "map is locked (no real terrain painted)");

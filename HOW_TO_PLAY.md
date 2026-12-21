@@ -24,6 +24,7 @@ first.
 | `/crawl stats` | Your level, stats (with buttons to spend points), skills, followers, spells and achievements |
 | `/crawl stat <stat> [points]` | Spend stat points, in a start or safe room |
 | `/crawl hud` | Turn the side panel on or off |
+| `/crawl organize` | Merge duplicates and sort your backpack (same as the Organize hopper) |
 | `/crawl alchemy` / `/crawl brew <potion>` | Brew potions (needs an Alchemy Table, in a start or safe room) |
 | `/crawl workshop <sapper/armorer/kitchen>` | Use one of your safe-room tables (or just right-click it) |
 | `/crawl journal` | Get your Crawler's Journal: your progress level by level and floor by floor |
@@ -664,6 +665,7 @@ you have; the rest show as `???`.
 | **Block with the shield** | With the shield in your off-hand (left hand), **hold right-click**. You move slowly while blocking, but arrows and hits from the front do nothing. |
 | **Move an item to your off-hand** | Hold it and press **F**. |
 | **Wear armour** | Press **E** to open your inventory, then **shift-click** the armour piece. |
+| **Organize your inventory** | Press **E** and click the gold **Organize** hopper in the crafting output slot (top right, next to the 2x2 grid). It merges duplicate stacks, tops up what's on your hotbar, and sorts your backpack: weapons, tools, armour, spells, bombs, potions, food, loot boxes, emeralds, blocks, then everything else. Your hotbar keeps its layout. The hopper hides while you're crafting; `/crawl organize` does the same thing. |
 | **Mac trackpad right-click** | Click with two fingers. To *hold* right-click, press with two fingers and keep pressing. A mouse makes fighting much easier. |
 
 If you're holding food in your main hand, right-click eats instead of blocking, so switch back to
