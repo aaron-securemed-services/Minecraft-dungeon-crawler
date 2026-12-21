@@ -44,15 +44,19 @@ import java.util.UUID;
 /** One level of the dungeon: a grid of rooms joined by corridors, a countdown, and a guardian on the stairs. */
 public final class Floor {
     /** Distance between the corners of neighbouring rooms. */
-    static final int CELL = 24;
+    static final int CELL = 45;
     /** Outer width of a room, walls included. */
-    static final int ROOM = 17;
+    static final int ROOM = 33;
     static final int MID = ROOM / 2;
     /** Y of the floor blocks; players stand one above. */
     static final int BASE_Y = 64;
     /** Clear height inside a room and inside a corridor. */
-    static final int ROOM_HEIGHT = 6;
-    static final int HALL_HEIGHT = 3;
+    static final int ROOM_HEIGHT = 14;
+    static final int HALL_HEIGHT = 7;
+    /** Half the inside width of a corridor: corridors are 7 blocks wide inside. */
+    static final int HALL_HALF = 3;
+    /** Height of the walkway that runs round the walls of bigger fight rooms. */
+    static final int LEDGE_Y = 6;
     public static final String MOB_TAG = "dungeoncrawl_mob";
 
     public enum RoomType { START, SAFE, MONSTER, TREASURE, BOSS }
@@ -238,7 +242,7 @@ public final class Floor {
         }
         monstersKilled = saved.monstersKilled;
         deaths = saved.deaths;
-        BlockPos table = start.min.offset(8, 1, 4);
+        BlockPos table = start.min.offset(MID, 1, MID - 4);
         if (!level.getBlockState(table).is(Blocks.CRAFTING_TABLE)) {
             // The world wasn't saved with the floor in it (a crash, or a copied save): put the blocks back.
             build();
@@ -246,7 +250,7 @@ public final class Floor {
         // Anything still standing from before the break (in chunks that stayed loaded) goes; rooms refill on entry.
         int span = grid * CELL;
         net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(origin.getX() - 8, BASE_Y - 4, origin.getZ() - 8,
-                origin.getX() + span + 8, BASE_Y + 16, origin.getZ() + span + 8);
+                origin.getX() + span + 8, BASE_Y + ROOM_HEIGHT + 10, origin.getZ() + span + 8);
         for (Entity e : level.getEntitiesOfClass(Entity.class, area, e -> e.entityTags().contains(MOB_TAG) && !e.entityTags().contains(genTag))) {
             e.discard();
         }
@@ -378,7 +382,11 @@ public final class Floor {
     // ---------------------------------------------------------------- building
 
     private void set(BlockPos.MutableBlockPos pos, int x, int y, int z, BlockState state) {
-        level.setBlock(pos.set(x, y, z), state, Block.UPDATE_CLIENTS);
+        pos.set(x, y, z);
+        // The dungeon is built in empty void, so most air is already air: skipping it keeps the much
+        // bigger rooms quick to build.
+        if (state.isAir() && level.getBlockState(pos).isAir()) return;
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
     }
 
     private BlockState wall() {
@@ -412,31 +420,47 @@ public final class Floor {
                         for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + x, y, oz + z, edge ? wall() : air);
                     }
                 }
-                for (int[] c : new int[][]{{4, 4}, {4, 12}, {12, 4}, {12, 12}, {8, 8}}) {
-                    set(pos, ox + c[0], top, oz + c[1], light);
+                // Ceiling lights every 8 blocks, wall lights low and high, and the old corner floor lights.
+                for (int x = 4; x < ROOM - 2; x += 8) {
+                    for (int z = 4; z < ROOM - 2; z += 8) set(pos, ox + x, top, oz + z, light);
                 }
-                for (int[] c : new int[][]{{1, 1}, {1, 15}, {15, 1}, {15, 15}}) {
+                for (int a = 4; a < ROOM - 2; a += 6) {
+                    for (int y : new int[]{BASE_Y + 3, BASE_Y + LEDGE_Y + 3}) {
+                        set(pos, ox + a, y, oz, light);
+                        set(pos, ox + a, y, oz + ROOM - 1, light);
+                        set(pos, ox, y, oz + a, light);
+                        set(pos, ox + ROOM - 1, y, oz + a, light);
+                    }
+                }
+                for (int[] c : new int[][]{{1, 1}, {1, ROOM - 2}, {ROOM - 2, 1}, {ROOM - 2, ROOM - 2}}) {
                     set(pos, ox + c[0], BASE_Y, oz + c[1], light);
                 }
                 if (room.isHaven()) {
                     BlockState beacon = Blocks.SEA_LANTERN.defaultBlockState();
-                    for (int[] c : new int[][]{{8, 2}, {8, 14}, {2, 8}, {14, 8}}) set(pos, ox + c[0], BASE_Y, oz + c[1], beacon);
+                    for (int[] c : new int[][]{{MID, 2}, {MID, ROOM - 3}, {2, MID}, {ROOM - 3, MID}}) set(pos, ox + c[0], BASE_Y, oz + c[1], beacon);
                     // The crawlers' corner: a crafting table for bombs and a barrel that opens your locker.
-                    set(pos, ox + 8, BASE_Y + 1, oz + 4, Blocks.CRAFTING_TABLE.defaultBlockState());
-                    set(pos, ox + 8, BASE_Y + 1, oz + 12, Blocks.BARREL.defaultBlockState());
-                    set(pos, ox + 5, BASE_Y + 1, oz + 4, Blocks.BREWING_STAND.defaultBlockState());
+                    set(pos, ox + MID, BASE_Y + 1, oz + MID - 4, Blocks.CRAFTING_TABLE.defaultBlockState());
+                    set(pos, ox + MID, BASE_Y + 1, oz + MID + 4, Blocks.BARREL.defaultBlockState());
+                    set(pos, ox + MID - 3, BASE_Y + 1, oz + MID - 4, Blocks.BREWING_STAND.defaultBlockState());
                     // The other safe-room tables you can buy: sapper's bench, armorer's table and kitchen.
-                    set(pos, ox + 11, BASE_Y + 1, oz + 4, Blocks.FLETCHING_TABLE.defaultBlockState());
-                    set(pos, ox + 5, BASE_Y + 1, oz + 12, Blocks.SMITHING_TABLE.defaultBlockState());
-                    set(pos, ox + 11, BASE_Y + 1, oz + 12, Blocks.SMOKER.defaultBlockState());
+                    set(pos, ox + MID + 3, BASE_Y + 1, oz + MID - 4, Blocks.FLETCHING_TABLE.defaultBlockState());
+                    set(pos, ox + MID - 3, BASE_Y + 1, oz + MID + 4, Blocks.SMITHING_TABLE.defaultBlockState());
+                    set(pos, ox + MID + 3, BASE_Y + 1, oz + MID + 4, Blocks.SMOKER.defaultBlockState());
                     // The level-up altar: right-click to spend stat points with the mouse.
-                    set(pos, ox + 3, BASE_Y + 1, oz + 3, Blocks.ENCHANTING_TABLE.defaultBlockState());
+                    set(pos, ox + MID - 5, BASE_Y + 1, oz + MID - 5, Blocks.ENCHANTING_TABLE.defaultBlockState());
                 } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
                     BlockState pillar = theme.pillar.defaultBlockState();
-                    for (int[] c : new int[][]{{5, 5}, {11, 5}, {5, 11}, {11, 11}}) {
+                    // Two rings of tall columns to fight around.
+                    for (int[] c : new int[][]{{9, 9}, {ROOM - 10, 9}, {9, ROOM - 10}, {ROOM - 10, ROOM - 10},
+                            {MID, 6}, {MID, ROOM - 7}, {6, MID}, {ROOM - 7, MID}}) {
                         if (rng.nextInt(3) == 0) continue;
-                        for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + c[0], y, oz + c[1], pillar);
+                        for (int dx = 0; dx <= 1; dx++) {
+                            for (int dz = 0; dz <= 1; dz++) {
+                                for (int y = BASE_Y + 1; y < top; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, pillar);
+                            }
+                        }
                     }
+                    if (rng.nextInt(2) == 0 && room.pool == 0) ledge(pos, room, top);
                 } else if (room.type == RoomType.BOSS) {
                     setStairs(false);
                 }
@@ -450,9 +474,9 @@ public final class Floor {
                 if (east[cx][cz]) {
                     for (int x = ROOM - 1; x <= CELL; x++) {
                         boolean doorway = x == ROOM - 1 || x == CELL;
-                        for (int w = -2; w <= 2; w++) {
+                        for (int w = -HALL_HALF - 1; w <= HALL_HALF + 1; w++) {
                             int wx = min.getX() + x, wz = min.getZ() + MID + w;
-                            boolean side = Math.abs(w) == 2;
+                            boolean side = Math.abs(w) == HALL_HALF + 1;
                             if (doorway && side) continue;
                             if (!doorway) {
                                 set(pos, wx, BASE_Y, wz, ground(null));
@@ -465,9 +489,9 @@ public final class Floor {
                 if (south[cx][cz]) {
                     for (int z = ROOM - 1; z <= CELL; z++) {
                         boolean doorway = z == ROOM - 1 || z == CELL;
-                        for (int w = -2; w <= 2; w++) {
+                        for (int w = -HALL_HALF - 1; w <= HALL_HALF + 1; w++) {
                             int wx = min.getX() + MID + w, wz = min.getZ() + z;
-                            boolean side = Math.abs(w) == 2;
+                            boolean side = Math.abs(w) == HALL_HALF + 1;
                             if (doorway && side) continue;
                             if (!doorway) {
                                 set(pos, wx, BASE_Y, wz, ground(null));
@@ -480,6 +504,45 @@ public final class Floor {
             }
         }
         Wilds.build(this);
+    }
+
+    /**
+     * A walkway two blocks wide round the walls at {@link #LEDGE_Y}, reached by a staircase in one corner,
+     * so ranged crawlers (and monsters) can fight from above. It stops short of the doorways.
+     */
+    private void ledge(BlockPos.MutableBlockPos pos, Room room, int top) {
+        int ox = room.min.getX(), oz = room.min.getZ(), y = BASE_Y + LEDGE_Y;
+        BlockState deck = theme.pillar.defaultBlockState();
+        BlockState rail = Blocks.IRON_BARS.defaultBlockState();
+        int gap = HALL_HALF + 2;
+        for (int a = 1; a < ROOM - 1; a++) {
+            for (int b = 1; b <= 3; b++) {
+                boolean inner = b == 3;
+                boolean nearDoor = Math.abs(a - MID) <= gap;
+                if (nearDoor) continue;
+                int[][] spots = {{a, b}, {a, ROOM - 1 - b}, {b, a}, {ROOM - 1 - b, a}};
+                for (int[] p : spots) {
+                    if (inner) {
+                        if (p[0] < 3 || p[1] < 3 || p[0] > ROOM - 4 || p[1] > ROOM - 4) continue;
+                        set(pos, ox + p[0], y + 1, oz + p[1], rail);
+                    } else {
+                        set(pos, ox + p[0], y, oz + p[1], deck);
+                    }
+                }
+            }
+        }
+        // Stairs up along the west wall from the north-west corner, one step a block.
+        BlockState step = Blocks.STONE_BRICK_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.NORTH);
+        for (int i = 0; i < LEDGE_Y; i++) {
+            int z = 3 + LEDGE_Y - i;
+            for (int x = 1; x <= 2; x++) {
+                set(pos, ox + x, BASE_Y + 1 + i, oz + z, step);
+                for (int fill = BASE_Y + 1; fill < BASE_Y + 1 + i; fill++) set(pos, ox + x, fill, oz + z, deck);
+                // Headroom: the walkway is cut away over the lower steps.
+                if (i < LEDGE_Y - 1) set(pos, ox + x, y, oz + z, Blocks.AIR.defaultBlockState());
+            }
+        }
     }
 
     /** The stairwell is a 3x3 pad in the middle of the guardian's room. */
