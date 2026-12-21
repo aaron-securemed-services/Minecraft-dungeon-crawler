@@ -278,7 +278,7 @@ final class Wilds {
             for (Floor.Room room : row) {
                 int ox = room.min.getX(), oz = room.min.getZ();
                 if (room.event == NEST) {
-                    for (int[] c : new int[][]{{2, 2}, {14, 2}, {2, 14}, {14, 14}, {3, 2}, {2, 3}}) {
+                    for (int[] c : new int[][]{{2, 2}, {Floor.ROOM - 3, 2}, {2, Floor.ROOM - 3}, {Floor.ROOM - 3, Floor.ROOM - 3}, {3, 2}, {2, 3}}) {
                         f.level.setBlock(pos.set(ox + c[0], y0 + 1, oz + c[1]), Blocks.HAY_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
                 }
