@@ -432,7 +432,43 @@ public final class Floor {
         level.setBlock(pos, state, Block.UPDATE_CLIENTS);
     }
 
+    /** Floor 5's quarters, other than the Sea Quarter: each has its own look. */
+    static final int CASTLE = 1, JUNGLE = 2, FORTRESS = 3;
+    private static final List<Block> CASTLE_WALLS = List.of(Blocks.CALCITE, Blocks.QUARTZ_BRICKS, Blocks.SMOOTH_QUARTZ, Blocks.QUARTZ_BRICKS);
+    private static final List<Block> CASTLE_FLOORS = List.of(Blocks.POLISHED_DIORITE, Blocks.QUARTZ_BRICKS, Blocks.SMOOTH_QUARTZ);
+    private static final List<Block> JUNGLE_WALLS = List.of(Blocks.MOSSY_STONE_BRICKS, Blocks.MOSS_BLOCK, Blocks.MOSSY_COBBLESTONE, Blocks.JUNGLE_PLANKS);
+    private static final List<Block> JUNGLE_FLOORS = List.of(Blocks.MOSS_BLOCK, Blocks.ROOTED_DIRT, Blocks.MOSS_BLOCK, Blocks.MUD);
+    private static final List<Block> FORTRESS_WALLS = List.of(Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS);
+    private static final List<Block> FORTRESS_FLOORS = List.of(Blocks.POLISHED_BLACKSTONE, Blocks.SMOOTH_BASALT, Blocks.POLISHED_BASALT);
+
+    /** The style of the room being built right now, so wall() and ground() pick its blocks. */
+    private int styling;
+
+    /** A quarter's style on floor 5 (by which quarter of the grid the room is in), or 0. */
+    int quarterStyle(Room room) {
+        if (!theme.quarters() || room.sea || room.isHaven()) return 0;
+        int half = grid / 2;
+        int q = (room.cx < half ? 0 : 1) + (room.cz < half ? 0 : 2);
+        int sea = (bossRoom.cx < half ? 0 : 1) + (bossRoom.cz < half ? 0 : 2);
+        int[] styles = {CASTLE, JUNGLE, FORTRESS};
+        int i = 0;
+        for (int k = 0; k < 4; k++) {
+            if (k == sea) continue;
+            if (k == q) return styles[i];
+            i++;
+        }
+        return 0;
+    }
+
+    private static List<Block> wallsFor(int style) {
+        return style == CASTLE ? CASTLE_WALLS : style == JUNGLE ? JUNGLE_WALLS : FORTRESS_WALLS;
+    }
+
     private BlockState wall() {
+        if (styling != 0) {
+            List<Block> w = wallsFor(styling);
+            return w.get(rng.nextInt(w.size())).defaultBlockState();
+        }
         return theme.walls.get(rng.nextInt(theme.walls.size())).defaultBlockState();
     }
 
@@ -445,6 +481,10 @@ public final class Floor {
 
     private BlockState ground(Room room) {
         if (room != null && room.isHaven()) return Blocks.SMOOTH_QUARTZ.defaultBlockState();
+        if (styling != 0) {
+            List<Block> g = styling == CASTLE ? CASTLE_FLOORS : styling == JUNGLE ? JUNGLE_FLOORS : FORTRESS_FLOORS;
+            return g.get(rng.nextInt(g.size())).defaultBlockState();
+        }
         return theme.floors.get(rng.nextInt(theme.floors.size())).defaultBlockState();
     }
 
@@ -496,6 +536,15 @@ public final class Floor {
     }
 
     private void buildRoom(Room room) {
+        styling = quarterStyle(room);
+        try {
+            buildRoomShell(room);
+        } finally {
+            styling = 0;
+        }
+    }
+
+    private void buildRoomShell(Room room) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState light = theme.light.defaultBlockState();
@@ -573,7 +622,9 @@ public final class Floor {
                 for (int dx = 0; dx <= 1; dx++) {
                     for (int dz = 0; dz <= 1; dz++) {
                         int roof = ceilingAt(room, c[0] + dx, c[1] + dz);
-                        for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, theme.caves() ? rock() : pillar);
+                        for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, theme.caves() ? rock()
+                                : styling == JUNGLE ? Blocks.JUNGLE_LOG.defaultBlockState() : styling == FORTRESS ? Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState()
+                                : styling == CASTLE ? Blocks.QUARTZ_PILLAR.defaultBlockState() : pillar);
                     }
                 }
             }
@@ -581,6 +632,14 @@ public final class Floor {
                 caveDressing(pos, room);
             } else if (rails) {
                 railYard(pos, room, top);
+            } else if (styling == JUNGLE) {
+                jungle(pos, room, top);
+            } else if (styling == FORTRESS) {
+                fortress(pos, room);
+            } else if (styling == CASTLE && room.pool == 0) {
+                // The castle quarter: every hall has its gallery.
+                room.ledge = true;
+                ledge(pos, room, top);
             } else if (rng.nextInt(2) == 0 && room.pool == 0) {
                 room.ledge = true;
                 ledge(pos, room, top);
@@ -624,6 +683,63 @@ public final class Floor {
                     for (int y = BASE_Y + 1; y <= BASE_Y + h; y++) set(pos, ox + x, y, oz + z, rng.nextInt(3) == 0 ? rock2 : rock);
                 }
             }
+        }
+    }
+
+    private static BlockState leaves(Block b) {
+        return b.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+    }
+
+    /** A blob of leaves (never decaying), roughly round. */
+    private void canopy(BlockPos.MutableBlockPos pos, int cx, int cy, int cz, int r, Block leaf) {
+        BlockState l = leaves(leaf);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    if (dx * dx + dz * dz + dy * dy * 4 > r * r + rng.nextInt(2)) continue;
+                    BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(cx + dx, cy + dy, cz + dz);
+                    if (level.getBlockState(at).isAir()) set(pos, cx + dx, cy + dy, cz + dz, l);
+                }
+            }
+        }
+    }
+
+    /** Floor 5's jungle quarter: a leaf canopy under the roof round each trunk, hanging leaves and bushes. */
+    private void jungle(BlockPos.MutableBlockPos pos, Room room, int top) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        for (int[] c : new int[][]{{9, 9}, {ROOM - 10, 9}, {9, ROOM - 10}, {ROOM - 10, ROOM - 10}}) {
+            canopy(pos, ox + c[0], top - 2, oz + c[1], 5, Blocks.JUNGLE_LEAVES);
+        }
+        BlockState hang = leaves(Blocks.JUNGLE_LEAVES);
+        for (int i = 0; i < 14; i++) {
+            int x = 2 + rng.nextInt(ROOM - 4), z = 2 + rng.nextInt(ROOM - 4);
+            int len = 2 + rng.nextInt(4);
+            for (int y = top - 1; y >= top - len; y--) set(pos, ox + x, y, oz + z, hang);
+        }
+        for (int i = 0; i < 6; i++) {
+            int x = 3 + rng.nextInt(ROOM - 6), z = 3 + rng.nextInt(ROOM - 6);
+            if (Math.abs(x - MID) < 4 && Math.abs(z - MID) < 4) continue;
+            canopy(pos, ox + x, BASE_Y + 1, oz + z, 1 + rng.nextInt(2), Blocks.AZALEA_LEAVES);
+        }
+    }
+
+    /** Floor 5's fortress quarter: rings of chest-high battle walls to fight from behind, and fire bowls. */
+    private void fortress(BlockPos.MutableBlockPos pos, Room room) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState low = Blocks.POLISHED_BLACKSTONE_BRICK_WALL.defaultBlockState();
+        BlockState block = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        for (int ring : new int[]{6, 11}) {
+            for (int a = ring; a <= ROOM - 1 - ring; a++) {
+                if (Math.abs(a - MID) <= 2) continue;
+                for (int[] p : new int[][]{{a, ring}, {a, ROOM - 1 - ring}, {ring, a}, {ROOM - 1 - ring, a}}) {
+                    set(pos, ox + p[0], BASE_Y + 1, oz + p[1], block);
+                    set(pos, ox + p[0], BASE_Y + 2, oz + p[1], low);
+                }
+            }
+        }
+        for (int[] c : new int[][]{{4, 4}, {ROOM - 5, 4}, {4, ROOM - 5}, {ROOM - 5, ROOM - 5}}) {
+            set(pos, ox + c[0], BASE_Y + 1, oz + c[1], Blocks.POLISHED_BLACKSTONE.defaultBlockState());
+            set(pos, ox + c[0], BASE_Y + 2, oz + c[1], Blocks.SHROOMLIGHT.defaultBlockState());
         }
     }
 
@@ -725,6 +841,28 @@ public final class Floor {
             int winZ = sz > 0 ? z0 + d - 1 : z0;
             set(pos, ox + x0 + w / 2, BASE_Y + 2, oz + winZ, glass);
             set(pos, ox + x0 + w / 2, BASE_Y + h + 1, oz + z0 + d / 2, theme.light.defaultBlockState());
+            if (theme.overgrown()) {
+                // Ruins: chunks of wall and roof fallen in, moss over what's left.
+                for (int i = 0; i < 10; i++) {
+                    int x = x0 + rng.nextInt(w), z = z0 + rng.nextInt(d);
+                    int y = BASE_Y + 3 + rng.nextInt(h - 1);
+                    set(pos, ox + x, y, oz + z, air);
+                }
+                for (int x = x0; x < x0 + w; x++) {
+                    for (int z = z0; z < z0 + d; z++) if (rng.nextInt(3) == 0) set(pos, ox + x, BASE_Y + h + 1, oz + z, Blocks.MOSS_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        if (theme.overgrown()) {
+            // A big tree or two growing up through the square.
+            int trees = 1 + rng.nextInt(2);
+            for (int t = 0; t < trees; t++) {
+                int x = rng.nextBoolean() ? MID - 6 : MID + 6, z = rng.nextBoolean() ? MID - 6 : MID + 6;
+                int h = 9 + rng.nextInt(5);
+                for (int dx = 0; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) for (int y = BASE_Y + 1; y < BASE_Y + 1 + h; y++) set(pos, ox + x + dx, y, oz + z + dz, Blocks.JUNGLE_LOG.defaultBlockState());
+                canopy(pos, ox + x, BASE_Y + h, oz + z, 5, Blocks.JUNGLE_LEAVES);
+                canopy(pos, ox + x, BASE_Y + h + 2, oz + z, 3, Blocks.JUNGLE_LEAVES);
+            }
         }
     }
 

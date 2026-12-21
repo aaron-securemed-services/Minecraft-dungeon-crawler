@@ -159,7 +159,17 @@ public enum Theme {
 
     /** Floors under an open (dark red) sky: walled city blocks with houses, streets instead of tunnels. */
     public boolean openSky() {
-        return this == RED_SUN_CITY;
+        return this == RED_SUN_CITY || this == OVERGROWN_CITY;
+    }
+
+    /** Floor 6: the open-sky city in ruins, with trees growing through it. */
+    public boolean overgrown() {
+        return this == OVERGROWN_CITY;
+    }
+
+    /** Floor 5: split into quarters, each with its own look (one is the flooded Sea Quarter). */
+    public boolean quarters() {
+        return this == FOUR_QUARTERS;
     }
 
     /** Floors built as rail yards: tracks through every shed and corridor, train cars as cover. */
