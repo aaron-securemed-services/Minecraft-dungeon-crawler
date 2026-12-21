@@ -79,6 +79,8 @@ public final class Floor {
         int pool;
         /** Event room kind on deeper floors (see {@link Wilds}), 0 for none. */
         int event;
+        /** Has the raised walkway round its walls. */
+        boolean ledge;
         final Set<UUID> mobs = new HashSet<>();
 
         Room(int cx, int cz) {
@@ -465,7 +467,10 @@ public final class Floor {
                             }
                         }
                     }
-                    if (rng.nextInt(2) == 0 && room.pool == 0) ledge(pos, room, top);
+                    if (rng.nextInt(2) == 0 && room.pool == 0) {
+                        room.ledge = true;
+                        ledge(pos, room, top);
+                    }
                 } else if (room.type == RoomType.BOSS) {
                     setStairs(false);
                 }

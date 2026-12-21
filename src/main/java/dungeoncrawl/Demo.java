@@ -83,6 +83,10 @@ final class Demo {
             p().addEffect(new MobEffectInstance(MobEffects.SATURATION, 999999, 0, false, false));
             cmd("crawl solo");
         });
+        if ("rooms".equals(System.getenv("DUNGEONCRAWL_DEMO"))) {
+            roomsTour();
+            return;
+        }
         if ("wild".equals(System.getenv("DUNGEONCRAWL_DEMO"))) {
             wildTour();
             return;
@@ -182,6 +186,94 @@ final class Demo {
             BlockPos c = floor().start.center();
             look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5), 0f, 0f);
         });
+    }
+
+    /** Places the player (in spectator) at a spot in a room and points them at another spot. */
+    private static void aim(Vec3 eye, Vec3 at) {
+        Vec3 d = at.subtract(eye.add(0, 1.62, 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+        look(eye, yaw, pitch);
+    }
+
+    /** Screenshots of the bigger rooms: inside a fight room, from a walkway, a corridor, a safe room, and from above. */
+    private static void roomsTour() {
+        step(120, () -> {});
+        for (int k = 0; k < 2; k++) {
+            final String tag = k == 0 ? "floor01" : "floor03";
+            if (k == 1) {
+                step(5, () -> run().skipFloor(p()));
+                step(80, () -> run().skipFloor(p()));
+                step(160, () -> {});
+            }
+            Floor.Room[] room = new Floor.Room[1];
+            // A fight room seen from just inside its west door, at standing height.
+            step(5, () -> {
+                room[0] = nearest(r -> r.type == Floor.RoomType.MONSTER && !r.ledge && r.pool == 0);
+                BlockPos m = room[0].min;
+                look(new Vec3(m.getX() + 2.5, m.getY() + 1, m.getZ() + Floor.MID + 0.5), -90f, -8f);
+            });
+            step(60, () -> {
+                freeze();
+                p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                BlockPos m = room[0].min;
+                aim(new Vec3(m.getX() + 2.5, m.getY() + 1, m.getZ() + 3.5),
+                        new Vec3(m.getX() + Floor.ROOM - 4, m.getY() + 5, m.getZ() + Floor.ROOM - 6));
+                DungeonCrawl.LOG.info("DEMO KEY F1");
+            });
+            step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_fight_room"));
+            // A room with the walkway, seen from the walkway in one corner.
+            step(20, () -> {
+                p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+                room[0] = nearest(r -> r.ledge);
+                if (room[0] == null) return;
+                BlockPos m = room[0].min;
+                look(new Vec3(m.getX() + 2.5, m.getY() + 1, m.getZ() + Floor.MID + 0.5), -90f, 0f);
+            });
+            step(60, () -> {
+                if (room[0] == null) return;
+                freeze();
+                p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                BlockPos m = room[0].min;
+                aim(new Vec3(m.getX() + Floor.ROOM - 3.5, m.getY() + Floor.LEDGE_Y + 1, m.getZ() + 2.5),
+                        new Vec3(m.getX() + 4, m.getY() + 1, m.getZ() + Floor.ROOM - 4));
+            });
+            step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_walkway_room"));
+            // Down a corridor from a doorway of the start room.
+            step(20, () -> {
+                Floor f = floor();
+                Floor.Room s = f.start;
+                BlockPos m = s.min;
+                int cx = s.cx, cz = s.cz;
+                if (cx + 1 < f.grid && f.east[cx][cz]) aim(new Vec3(m.getX() + Floor.ROOM - 4.5, m.getY() + 1, m.getZ() + Floor.MID + 0.5), new Vec3(m.getX() + Floor.CELL + 8, m.getY() + 3, m.getZ() + Floor.MID + 0.5));
+                else if (cz + 1 < f.grid && f.south[cx][cz]) aim(new Vec3(m.getX() + Floor.MID + 0.5, m.getY() + 1, m.getZ() + Floor.ROOM - 4.5), new Vec3(m.getX() + Floor.MID + 0.5, m.getY() + 3, m.getZ() + Floor.CELL + 8));
+                else if (cx > 0 && f.east[cx - 1][cz]) aim(new Vec3(m.getX() + 3.5, m.getY() + 1, m.getZ() + Floor.MID + 0.5), new Vec3(m.getX() - 20, m.getY() + 3, m.getZ() + Floor.MID + 0.5));
+                else aim(new Vec3(m.getX() + Floor.MID + 0.5, m.getY() + 1, m.getZ() + 3.5), new Vec3(m.getX() + Floor.MID + 0.5, m.getY() + 3, m.getZ() - 20));
+            });
+            step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_corridor"));
+            // The start room, the crawlers' safe corner.
+            step(20, () -> {
+                BlockPos m = floor().start.min;
+                aim(new Vec3(m.getX() + 3.5, m.getY() + 4, m.getZ() + 3.5), new Vec3(m.getX() + Floor.MID, m.getY() + 1, m.getZ() + Floor.MID));
+            });
+            step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_safe_room"));
+            // From high above with night vision, so the room roofs and corridors show.
+            step(20, () -> {
+                Floor f = floor();
+                double half = f.grid * Floor.CELL / 2.0;
+                p().addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 999999, 0, false, false));
+                look(new Vec3(f.origin.getX() + half, 64 + 60 + f.grid * 22, f.origin.getZ() + half), 0f, 90f);
+            });
+            step(400, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_from_above"));
+            step(60, () -> {
+                DungeonCrawl.LOG.info("DEMO KEY F1");
+                p().removeEffect(MobEffects.NIGHT_VISION);
+                p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+                BlockPos c = floor().start.center();
+                look(new Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5), 0f, 0f);
+            });
+        }
+        step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
     }
 
     /** Screenshots of 0.10.0: the stat window, floor 5's Sea Quarter and floor 6's Hunting Grounds. */
