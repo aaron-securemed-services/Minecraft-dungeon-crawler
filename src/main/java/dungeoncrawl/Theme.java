@@ -152,6 +152,11 @@ public enum Theme {
     }
 
     /** The first two floors' safe rooms are done up like a roadside diner, as in the books' early floors. */
+    /** Floors built as caverns: domed rooms that run together, stalactites and rock heaps. */
+    public boolean caves() {
+        return this == TUNNELS;
+    }
+
     public boolean dinerSafeRooms() {
         return this == TUNNELS || this == UNDERTUNNELS;
     }
