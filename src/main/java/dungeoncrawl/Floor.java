@@ -345,7 +345,7 @@ public final class Floor {
             for (int d = 0; d < districts && i < rest.size(); d++, i++) rest.get(i).district = true;
         }
         Wilds.plan(this);
-        if (theme.caves()) {
+        if (theme.caves() || theme.openSky()) {
             // Half the links between fight rooms are knocked through, so rooms run together into big caverns.
             for (int x = 0; x < grid; x++) {
                 for (int z = 0; z < grid; z++) {
@@ -369,6 +369,10 @@ public final class Floor {
         }
     }
 
+    /** On open-sky floors: walls stop at this height and an invisible barrier roof sits at {@link #SKY_Y}. */
+    static final int CITY_WALL_Y = BASE_Y + 7;
+    static final int SKY_Y = BASE_Y + ROOM_HEIGHT + 8;
+
     private static boolean fights(Room r) {
         return (r.type == RoomType.MONSTER || r.type == RoomType.TREASURE) && r.pool == 0;
     }
@@ -379,6 +383,7 @@ public final class Floor {
      */
     private int ceilingAt(Room room, int x, int z) {
         int top = BASE_Y + ROOM_HEIGHT + 1;
+        if (theme.openSky() && !room.isHaven()) return SKY_Y;
         if (!theme.caves() || room.isHaven()) return top;
         double dx = (x - MID) / (double) MID, dz = (z - MID) / (double) MID;
         double d = Math.min(1.0, Math.sqrt(dx * dx + dz * dz) / 1.15);
@@ -506,6 +511,17 @@ public final class Floor {
                     set(pos, ox + x, BASE_Y, oz + z, ground(room));
                 }
                 boolean cave = theme.caves() && !room.isHaven();
+                boolean sky = theme.openSky() && !room.isHaven();
+                if (sky) {
+                    // City blocks: a wall round the block, open above, with an invisible roof high up so
+                    // nobody can climb or blink out of the dungeon.
+                    BlockState barrier = Blocks.BARRIER.defaultBlockState();
+                    set(pos, ox + x, SKY_Y, oz + z, barrier);
+                    for (int y = BASE_Y + 1; y < SKY_Y; y++) {
+                        set(pos, ox + x, y, oz + z, !edge ? air : y <= CITY_WALL_Y ? (y == CITY_WALL_Y ? Blocks.STONE_BRICK_WALL.defaultBlockState() : wall()) : barrier);
+                    }
+                    continue;
+                }
                 int roof = edge ? (cave ? top + 11 : top) : ceilingAt(room, x, z);
                 set(pos, ox + x, roof, oz + z, cave ? rock() : wall());
                 // Cave rooms: built walls up to the old ceiling height, raw rock above, as if dug into a cavern.
@@ -513,11 +529,13 @@ public final class Floor {
             }
         }
         // Ceiling lights every 8 blocks, wall lights low and high, and the old corner floor lights.
-        for (int x = 4; x < ROOM - 2; x += 8) {
-            for (int z = 4; z < ROOM - 2; z += 8) set(pos, ox + x, ceilingAt(room, x, z), oz + z, light);
+        boolean skyRoom = theme.openSky() && !room.isHaven();
+        int lightStep = theme.caves() && !room.isHaven() ? 6 : 8;
+        for (int x = 4; x < ROOM - 2 && !skyRoom; x += lightStep) {
+            for (int z = 4; z < ROOM - 2; z += lightStep) set(pos, ox + x, ceilingAt(room, x, z), oz + z, light);
         }
         for (int a = 4; a < ROOM - 2; a += 6) {
-            for (int y : new int[]{BASE_Y + 3, BASE_Y + LEDGE_Y + 3}) {
+            for (int y : skyRoom ? new int[]{BASE_Y + 3} : new int[]{BASE_Y + 3, BASE_Y + LEDGE_Y + 3}) {
                 set(pos, ox + a, y, oz, light);
                 set(pos, ox + a, y, oz + ROOM - 1, light);
                 set(pos, ox, y, oz + a, light);
@@ -542,24 +560,33 @@ public final class Floor {
             set(pos, ox + MID - 5, BASE_Y + 1, oz + MID - 5, Blocks.ENCHANTING_TABLE.defaultBlockState());
         } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
             BlockState pillar = theme.pillar.defaultBlockState();
+            if (theme.openSky()) {
+                cityBlock(pos, room);
+                return;
+            }
             // Two rings of tall columns to fight around.
+            boolean rails = theme.railYard();
             for (int[] c : new int[][]{{9, 9}, {ROOM - 10, 9}, {9, ROOM - 10}, {ROOM - 10, ROOM - 10},
                     {MID, 6}, {MID, ROOM - 7}, {6, MID}, {ROOM - 7, MID}}) {
-                if (rng.nextInt(3) == 0) continue;
+                // Rail yards: only the four outer columns, which stand between the tracks, and always.
+                if (rails ? c[0] == MID || c[1] == MID : rng.nextInt(3) == 0) continue;
                 for (int dx = 0; dx <= 1; dx++) {
                     for (int dz = 0; dz <= 1; dz++) {
                         int roof = ceilingAt(room, c[0] + dx, c[1] + dz);
-                        for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, pillar);
+                        for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, theme.caves() ? rock() : pillar);
                     }
                 }
             }
             if (theme.caves()) {
                 caveDressing(pos, room);
+            } else if (rails) {
+                railYard(pos, room, top);
             } else if (rng.nextInt(2) == 0 && room.pool == 0) {
                 room.ledge = true;
                 ledge(pos, room, top);
             }
         } else if (room.type == RoomType.BOSS) {
+            if (theme.openSky()) lampPosts(pos, room);
             setStairs(stairsOpen);
         }
     }
@@ -575,7 +602,10 @@ public final class Floor {
             int x = 3 + rng.nextInt(ROOM - 6), z = 3 + rng.nextInt(ROOM - 6);
             int roof = ceilingAt(room, x, z);
             int len = 2 + rng.nextInt(5);
-            for (int y = roof - 1; y >= roof - len && y > BASE_Y + 4; y--) set(pos, ox + x, y, oz + z, drip);
+            int y = roof - 1;
+            for (; y >= roof - len && y > BASE_Y + 4; y--) set(pos, ox + x, y, oz + z, drip);
+            // Every other stalactite ends in a glowing tip, so the domes aren't pitch dark.
+            if (i % 2 == 0 && y > BASE_Y + 4) set(pos, ox + x, y, oz + z, Blocks.OCHRE_FROGLIGHT.defaultBlockState());
         }
         BlockState rock = Blocks.MOSSY_COBBLESTONE.defaultBlockState();
         BlockState rock2 = Blocks.COBBLESTONE.defaultBlockState();
@@ -597,6 +627,107 @@ public final class Floor {
         }
     }
 
+    /** Track lines across a rail-yard room, as distances from its north wall. */
+    static final int[] TRACKS = {5, 13, ROOM - 14, ROOM - 6};
+
+    /**
+     * A rail-yard shed: four tracks on gravel beds running east to west, iron girders under the roof, and
+     * two or three stranded train cars standing on the tracks as cover. Cars keep clear of the doorways.
+     */
+    private void railYard(BlockPos.MutableBlockPos pos, Room room, int top) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState bed = Blocks.GRAVEL.defaultBlockState();
+        BlockState rail = Blocks.RAIL.defaultBlockState();
+        BlockState girder = Blocks.IRON_BARS.defaultBlockState();
+        for (int t : TRACKS) {
+            for (int x = 1; x < ROOM - 1; x++) {
+                set(pos, ox + x, BASE_Y, oz + t, bed);
+                set(pos, ox + x, BASE_Y + 1, oz + t, rail);
+            }
+        }
+        for (int x = 4; x < ROOM - 2; x += 6) {
+            for (int z = 1; z < ROOM - 1; z++) set(pos, ox + x, top - 1, oz + z, girder);
+        }
+        BlockState[] paint = {Blocks.CONCRETE.red().defaultBlockState(), Blocks.CONCRETE.blue().defaultBlockState(),
+                Blocks.CONCRETE.gray().defaultBlockState(), Blocks.CONCRETE.green().defaultBlockState()};
+        BlockState roofBlock = Blocks.IRON_BLOCK.defaultBlockState();
+        BlockState glass = Blocks.GLASS_PANE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int cars = 2 + rng.nextInt(2);
+        for (int k = 0; k < cars; k++) {
+            int t = TRACKS[rng.nextInt(TRACKS.length)];
+            int len = 7 + rng.nextInt(3);
+            // Either the west or east half of the room, never across the middle where the doors line up.
+            int x0 = rng.nextBoolean() ? 2 : ROOM - 2 - len;
+            BlockState body = paint[rng.nextInt(paint.length)];
+            if (!level.getBlockState(pos.set(ox + x0 + 1, BASE_Y + 2, oz + t)).isAir()) continue;
+            for (int x = x0; x < x0 + len; x++) {
+                for (int z = t - 1; z <= t + 1; z++) {
+                    boolean shell = x == x0 || x == x0 + len - 1 || z != t;
+                    for (int y = BASE_Y + 1; y <= BASE_Y + 3; y++) {
+                        BlockState b = !shell ? air : (y == BASE_Y + 2 && z != t && (x - x0) % 2 == 1 ? glass : body);
+                        set(pos, ox + x, y, oz + z, b);
+                    }
+                    set(pos, ox + x, BASE_Y + 4, oz + z, roofBlock);
+                }
+            }
+            // Open doors in the middle of each long side, so the car can be walked through.
+            int dx = x0 + len / 2;
+            for (int z : new int[]{t - 1, t + 1}) {
+                set(pos, ox + dx, BASE_Y + 1, oz + z, air);
+                set(pos, ox + dx, BASE_Y + 2, oz + z, air);
+            }
+        }
+    }
+
+    /** Lamp posts on a grid across an open-sky room: no ceiling to hang lights from. */
+    private void lampPosts(BlockPos.MutableBlockPos pos, Room room) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState post = Blocks.DARK_OAK_FENCE.defaultBlockState();
+        BlockState light = theme.light.defaultBlockState();
+        for (int x = 11; x < ROOM - 2; x += 11) {
+            for (int z = 11; z < ROOM - 2; z += 11) {
+                for (int y = BASE_Y + 1; y <= BASE_Y + 4; y++) set(pos, ox + x, y, oz + z, post);
+                set(pos, ox + x, BASE_Y + 5, oz + z, light);
+            }
+        }
+    }
+
+    /**
+     * An open-sky city block: two to four small houses in the corners (cover to fight round, with a door
+     * facing the square), lamp posts, and the square in the middle kept clear.
+     */
+    private void cityBlock(BlockPos.MutableBlockPos pos, Room room) {
+        lampPosts(pos, room);
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState roofBlock = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        BlockState glass = Blocks.GLASS_PANE.defaultBlockState();
+        int[][] corners = {{2, 2}, {ROOM - 2, 2}, {2, ROOM - 2}, {ROOM - 2, ROOM - 2}};
+        for (int k = 0; k < 4; k++) {
+            if (k >= 2 && rng.nextInt(2) == 0) continue;
+            int w = 5 + rng.nextInt(3), d = 5 + rng.nextInt(3);
+            int sx = corners[k][0] == 2 ? 1 : -1, sz = corners[k][1] == 2 ? 1 : -1;
+            int x0 = corners[k][0] == 2 ? 3 : ROOM - 3 - w + 1;
+            int z0 = corners[k][1] == 2 ? 3 : ROOM - 3 - d + 1;
+            int h = 4;
+            for (int x = x0; x < x0 + w; x++) {
+                for (int z = z0; z < z0 + d; z++) {
+                    boolean shell = x == x0 || z == z0 || x == x0 + w - 1 || z == z0 + d - 1;
+                    for (int y = BASE_Y + 1; y <= BASE_Y + h; y++) set(pos, ox + x, y, oz + z, shell ? wall() : air);
+                    set(pos, ox + x, BASE_Y + h + 1, oz + z, roofBlock);
+                }
+            }
+            // Door on the side facing the square, a window either side, a light inside.
+            int doorX = sx > 0 ? x0 + w - 1 : x0, doorZ = z0 + d / 2;
+            set(pos, ox + doorX, BASE_Y + 1, oz + doorZ, air);
+            set(pos, ox + doorX, BASE_Y + 2, oz + doorZ, air);
+            int winZ = sz > 0 ? z0 + d - 1 : z0;
+            set(pos, ox + x0 + w / 2, BASE_Y + 2, oz + winZ, glass);
+            set(pos, ox + x0 + w / 2, BASE_Y + h + 1, oz + z0 + d / 2, theme.light.defaultBlockState());
+        }
+    }
+
     /** Knocks the wall between two cave rooms through, nearly full width, and roofs over the gap. */
     private void buildOpening(int cx, int cz, boolean eastward) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -611,6 +742,17 @@ public final class Floor {
                 int wz = eastward ? min.getZ() + MID + w : min.getZ() + a;
                 boolean side = Math.abs(w) == half + 1;
                 if (doorway && side) continue;
+                if (theme.openSky()) {
+                    BlockState barrier = Blocks.BARRIER.defaultBlockState();
+                    if (!doorway) {
+                        set(pos, wx, BASE_Y, wz, ground(null));
+                        set(pos, wx, SKY_Y, wz, barrier);
+                    }
+                    for (int y = BASE_Y + 1; y < SKY_Y; y++) {
+                        set(pos, wx, y, wz, !side ? air : y < CITY_WALL_Y ? wall() : y == CITY_WALL_Y ? Blocks.STONE_BRICK_WALL.defaultBlockState() : barrier);
+                    }
+                    continue;
+                }
                 if (!doorway) {
                     set(pos, wx, BASE_Y, wz, ground(null));
                     set(pos, wx, top, wz, wall());
@@ -618,6 +760,7 @@ public final class Floor {
                 for (int y = BASE_Y + 1; y < top; y++) set(pos, wx, y, wz, side ? wall() : air);
             }
         }
+        if (theme.openSky()) return;
         // Torches of the theme's light along the arch so the gap isn't a dark band.
         BlockState light = theme.light.defaultBlockState();
         int mid = (ROOM + CELL) / 2;
@@ -639,6 +782,8 @@ public final class Floor {
         BlockState light = theme.light.defaultBlockState();
         int hallTop = BASE_Y + HALL_HEIGHT + 1;
         BlockPos min = rooms[cx][cz].min;
+        // On open-sky floors corridors are streets: open above (under the barrier roof), low walls either side.
+        boolean street = theme.openSky() && !rooms[cx][cz].isHaven() && !(eastward ? rooms[cx + 1][cz] : rooms[cx][cz + 1]).isHaven();
         for (int a = ROOM - 1; a <= CELL; a++) {
             boolean doorway = a == ROOM - 1 || a == CELL;
             for (int w = -HALL_HALF - 1; w <= HALL_HALF + 1; w++) {
@@ -646,11 +791,31 @@ public final class Floor {
                 int wz = eastward ? min.getZ() + MID + w : min.getZ() + a;
                 boolean side = Math.abs(w) == HALL_HALF + 1;
                 if (doorway && side) continue;
+                if (street) {
+                    BlockState barrier = Blocks.BARRIER.defaultBlockState();
+                    if (!doorway) {
+                        set(pos, wx, BASE_Y, wz, (w + a) % 4 == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState());
+                        set(pos, wx, SKY_Y, wz, barrier);
+                    }
+                    for (int y = BASE_Y + 1; y < SKY_Y; y++) {
+                        BlockState st = !side ? (doorway && y > CITY_WALL_Y ? wall() : air)
+                                : y < CITY_WALL_Y - 3 ? wall() : y == CITY_WALL_Y - 3 ? Blocks.STONE_BRICK_WALL.defaultBlockState() : barrier;
+                        if (doorway && !side && y < CITY_WALL_Y) st = air;
+                        if (doorway && !side && y >= CITY_WALL_Y) st = barrier;
+                        set(pos, wx, y, wz, st);
+                    }
+                    if (!doorway && side && a == (ROOM + CELL) / 2) set(pos, wx, BASE_Y + 4, wz, light);
+                    continue;
+                }
                 if (!doorway) {
                     set(pos, wx, BASE_Y, wz, ground(null));
                     set(pos, wx, hallTop, wz, a == (ROOM + CELL) / 2 && w == 0 ? light : wall());
                 }
                 for (int y = BASE_Y + 1; y < hallTop; y++) set(pos, wx, y, wz, side ? wall() : air);
+                if (theme.railYard() && w == 0 && !doorway) {
+                    set(pos, wx, BASE_Y, wz, Blocks.GRAVEL.defaultBlockState());
+                    set(pos, wx, BASE_Y + 1, wz, Blocks.RAIL.defaultBlockState());
+                }
             }
         }
     }

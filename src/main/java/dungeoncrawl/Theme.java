@@ -157,6 +157,16 @@ public enum Theme {
         return this == TUNNELS;
     }
 
+    /** Floors under an open (dark red) sky: walled city blocks with houses, streets instead of tunnels. */
+    public boolean openSky() {
+        return this == RED_SUN_CITY;
+    }
+
+    /** Floors built as rail yards: tracks through every shed and corridor, train cars as cover. */
+    public boolean railYard() {
+        return this == RAIL_YARDS;
+    }
+
     public boolean dinerSafeRooms() {
         return this == TUNNELS || this == UNDERTUNNELS;
     }
