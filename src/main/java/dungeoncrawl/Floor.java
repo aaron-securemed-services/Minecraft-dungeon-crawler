@@ -609,6 +609,10 @@ public final class Floor {
             set(pos, ox + MID - 5, BASE_Y + 1, oz + MID - 5, Blocks.ENCHANTING_TABLE.defaultBlockState());
         } else if (room.type == RoomType.MONSTER || room.type == RoomType.TREASURE) {
             BlockState pillar = theme.pillar.defaultBlockState();
+            if (theme.warCamp()) {
+                warCamp(pos, room);
+                return;
+            }
             if (theme.openSky()) {
                 cityBlock(pos, room);
                 return;
@@ -632,6 +636,8 @@ public final class Floor {
                 caveDressing(pos, room);
             } else if (rails) {
                 railYard(pos, room, top);
+            } else if (theme.glassMaze()) {
+                glassMaze(pos, room);
             } else if (styling == JUNGLE) {
                 jungle(pos, room, top);
             } else if (styling == FORTRESS) {
@@ -646,6 +652,7 @@ public final class Floor {
             }
         } else if (room.type == RoomType.BOSS) {
             if (theme.openSky()) lampPosts(pos, room);
+            if (theme.warCamp()) fortress(pos, room);
             setStairs(stairsOpen);
         }
     }
@@ -741,6 +748,71 @@ public final class Floor {
             set(pos, ox + c[0], BASE_Y + 1, oz + c[1], Blocks.POLISHED_BLACKSTONE.defaultBlockState());
             set(pos, ox + c[0], BASE_Y + 2, oz + c[1], Blocks.SHROOMLIGHT.defaultBlockState());
         }
+    }
+
+    /**
+     * Floor 7's glass rooms: the middle of the floor is clear glass over the void, and four glass screens
+     * stand in an offset ring, so the room is a small maze you can see straight through.
+     */
+    private void glassMaze(BlockPos.MutableBlockPos pos, Room room) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState clear = Blocks.GLASS.defaultBlockState();
+        for (int x = 9; x < ROOM - 9; x++) {
+            for (int z = 9; z < ROOM - 9; z++) {
+                if (Math.abs(x - MID) <= 1 && Math.abs(z - MID) <= 1) continue;
+                set(pos, ox + x, BASE_Y, oz + z, clear);
+            }
+        }
+        BlockState pane = Blocks.STAINED_GLASS_PANE.pink().defaultBlockState();
+        BlockState pane2 = Blocks.STAINED_GLASS_PANE.white().defaultBlockState();
+        // Screens: each runs along one side of the middle, leaving a gap at alternate ends.
+        int a0 = 6, a1 = ROOM - 7;
+        for (int i = a0; i <= a1; i++) {
+            boolean gapA = i < a0 + 4, gapB = i > a1 - 4;
+            for (int y = BASE_Y + 1; y <= BASE_Y + 4; y++) {
+                if (!gapA && Math.abs(i - MID) > 2) set(pos, ox + i, y, oz + a0, (i + y) % 3 == 0 ? pane2 : pane);
+                if (!gapB && Math.abs(i - MID) > 2) set(pos, ox + i, y, oz + a1, (i + y) % 3 == 0 ? pane2 : pane);
+                if (!gapB && Math.abs(i - MID) > 2) set(pos, ox + a0, y, oz + i, (i + y) % 3 == 0 ? pane2 : pane);
+                if (!gapA && Math.abs(i - MID) > 2) set(pos, ox + a1, y, oz + i, (i + y) % 3 == 0 ? pane2 : pane);
+            }
+        }
+    }
+
+    /**
+     * Floor 9's army camps: tents in rows, campfires and weapon racks, inside the walled block. The
+     * guardian's block is the fortress the armies fight over.
+     */
+    private void warCamp(BlockPos.MutableBlockPos pos, Room room) {
+        lampPosts(pos, room);
+        int ox = room.min.getX(), oz = room.min.getZ();
+        // The two armies wear different colours: by which half of the floor the camp is in.
+        boolean west = room.cx < grid / 2;
+        BlockState cloth = (west ? Blocks.WOOL.red() : Blocks.WOOL.black()).defaultBlockState();
+        BlockState trim = (west ? Blocks.WOOL.white() : Blocks.WOOL.red()).defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int[] c : new int[][]{{3, 3}, {3, ROOM - 8}, {ROOM - 8, 3}, {ROOM - 8, ROOM - 8}, {3, MID - 9}, {ROOM - 8, MID + 4}}) {
+            if (rng.nextInt(4) == 0) continue;
+            // A ridge tent, 5 wide and 5 deep: two sloping sides and an open front.
+            for (int dz = 0; dz < 5; dz++) {
+                for (int dx = 0; dx < 5; dx++) {
+                    int rise = 2 - Math.abs(dx - 2);
+                    int y = BASE_Y + 1 + rise;
+                    set(pos, ox + c[0] + dx, y, oz + c[1] + dz, dx == 2 ? trim : cloth);
+                    if (dx == 0 || dx == 4) set(pos, ox + c[0] + dx, BASE_Y + 1, oz + c[1] + dz, cloth);
+                }
+                if (dz == 0 || dz == 4) {
+                    for (int dx = 1; dx <= 3; dx++) {
+                        for (int y = BASE_Y + 1; y < BASE_Y + 1 + (2 - Math.abs(dx - 2)); y++) {
+                            set(pos, ox + c[0] + dx, y, oz + c[1] + dz, dz == 0 && dx == 2 ? air : cloth);
+                        }
+                    }
+                }
+            }
+        }
+        BlockState fire = Blocks.CAMPFIRE.defaultBlockState();
+        set(pos, ox + MID - 5, BASE_Y + 1, oz + MID, fire);
+        set(pos, ox + MID + 5, BASE_Y + 1, oz + MID, fire);
+        for (int i = -2; i <= 2; i += 2) set(pos, ox + MID + i, BASE_Y + 1, oz + 2, Blocks.BARREL.defaultBlockState());
     }
 
     /** Track lines across a rail-yard room, as distances from its north wall. */
@@ -841,6 +913,12 @@ public final class Floor {
             int winZ = sz > 0 ? z0 + d - 1 : z0;
             set(pos, ox + x0 + w / 2, BASE_Y + 2, oz + winZ, glass);
             set(pos, ox + x0 + w / 2, BASE_Y + h + 1, oz + z0 + d / 2, theme.light.defaultBlockState());
+            if (theme.haunted()) {
+                // Nobody has lived here for a long time.
+                for (int[] c : new int[][]{{x0 + 1, z0 + 1}, {x0 + w - 2, z0 + 1}, {x0 + 1, z0 + d - 2}, {x0 + w - 2, z0 + d - 2}}) {
+                    if (rng.nextBoolean()) set(pos, ox + c[0], BASE_Y + h, oz + c[1], Blocks.COBWEB.defaultBlockState());
+                }
+            }
             if (theme.overgrown()) {
                 // Ruins: chunks of wall and roof fallen in, moss over what's left.
                 for (int i = 0; i < 10; i++) {

@@ -159,7 +159,22 @@ public enum Theme {
 
     /** Floors under an open (dark red) sky: walled city blocks with houses, streets instead of tunnels. */
     public boolean openSky() {
-        return this == RED_SUN_CITY || this == OVERGROWN_CITY;
+        return this == RED_SUN_CITY || this == OVERGROWN_CITY || this == HAUNTED_REPLICA || this == WAR_FUNNEL;
+    }
+
+    /** Floor 7: glass rooms over the void, each a small see-through maze. */
+    public boolean glassMaze() {
+        return this == GLASS_MAZE;
+    }
+
+    /** Floor 8: an ordinary town, copied and abandoned, cobwebs in the houses. */
+    public boolean haunted() {
+        return this == HAUNTED_REPLICA;
+    }
+
+    /** Floor 9: army camps of tents round the fortress the two sides are fighting over. */
+    public boolean warCamp() {
+        return this == WAR_FUNNEL;
     }
 
     /** Floor 6: the open-sky city in ruins, with trees growing through it. */
