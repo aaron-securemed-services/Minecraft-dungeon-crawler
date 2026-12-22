@@ -384,6 +384,7 @@ public final class Floor {
     private int ceilingAt(Room room, int x, int z) {
         int top = BASE_Y + ROOM_HEIGHT + 1;
         if (theme.openSky() && !room.isHaven()) return SKY_Y;
+        if (theme.temple() && !room.isHaven()) return top + 10;
         if (!theme.caves() || room.isHaven()) return top;
         double dx = (x - MID) / (double) MID, dz = (z - MID) / (double) MID;
         double d = Math.min(1.0, Math.sqrt(dx * dx + dz * dz) / 1.15);
@@ -571,7 +572,7 @@ public final class Floor {
                     }
                     continue;
                 }
-                int roof = edge ? (cave ? top + 11 : top) : ceilingAt(room, x, z);
+                int roof = edge ? (cave ? top + 11 : theme.temple() && !room.isHaven() ? top + 10 : top) : ceilingAt(room, x, z);
                 set(pos, ox + x, roof, oz + z, cave ? rock() : wall());
                 // Cave rooms: built walls up to the old ceiling height, raw rock above, as if dug into a cavern.
                 for (int y = BASE_Y + 1; y < roof; y++) set(pos, ox + x, y, oz + z, edge ? (cave && y >= top ? rock() : wall()) : air);
@@ -613,6 +614,14 @@ public final class Floor {
                 warCamp(pos, room);
                 return;
             }
+            if (theme.speedway()) {
+                raceTrack(pos, room);
+                return;
+            }
+            if (theme.parade()) {
+                paradeGround(pos, room);
+                return;
+            }
             if (theme.openSky()) {
                 cityBlock(pos, room);
                 return;
@@ -636,6 +645,10 @@ public final class Floor {
                 caveDressing(pos, room);
             } else if (rails) {
                 railYard(pos, room, top);
+            } else if (theme.temple()) {
+                temple(pos, room, top);
+            } else if (theme.deep()) {
+                deepDressing(pos, room, top);
             } else if (theme.glassMaze()) {
                 glassMaze(pos, room);
             } else if (styling == JUNGLE) {
@@ -813,6 +826,228 @@ public final class Floor {
         set(pos, ox + MID - 5, BASE_Y + 1, oz + MID, fire);
         set(pos, ox + MID + 5, BASE_Y + 1, oz + MID, fire);
         for (int i = -2; i <= 2; i += 2) set(pos, ox + MID + i, BASE_Y + 1, oz + 2, Blocks.BARREL.defaultBlockState());
+    }
+
+    /** Stepped seats along one wall (north if {@code north}, else south), leaving the doorway clear. */
+    private void stands(BlockPos.MutableBlockPos pos, Room room, boolean north, BlockState seat) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        for (int x = 1; x < ROOM - 1; x++) {
+            if (Math.abs(x - MID) <= HALL_HALF + 1) continue;
+            for (int row = 0; row < 3; row++) {
+                int z = north ? 1 + row : ROOM - 2 - row;
+                for (int y = BASE_Y + 1; y <= BASE_Y + 3 - row; y++) set(pos, ox + x, y, oz + z, seat);
+            }
+        }
+    }
+
+    /**
+     * Floor 10's race track: an asphalt loop with yellow kerbs and a dashed white line round a grass infield,
+     * stacks of tyres at the corners for cover, and stands along the north wall.
+     */
+    private void raceTrack(BlockPos.MutableBlockPos pos, Room room) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState asphalt = Blocks.CONCRETE.black().defaultBlockState();
+        BlockState kerb = Blocks.CONCRETE.yellow().defaultBlockState();
+        BlockState line = Blocks.CONCRETE.white().defaultBlockState();
+        BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        int in0 = 4, in1 = ROOM - 5, lane = 5;
+        for (int x = 1; x < ROOM - 1; x++) {
+            for (int z = 1; z < ROOM - 1; z++) {
+                int edgeDist = Math.min(Math.min(x - in0, in1 - x), Math.min(z - in0, in1 - z));
+                if (x < in0 || z < in0 || x > in1 || z > in1) continue;
+                BlockState b = edgeDist == 0 || edgeDist == lane ? kerb
+                        : edgeDist < lane ? (edgeDist == lane / 2 + 1 && (x + z) % 4 < 2 ? line : asphalt) : grass;
+                set(pos, ox + x, BASE_Y, oz + z, b);
+            }
+        }
+        BlockState tyre = Blocks.COAL_BLOCK.defaultBlockState();
+        for (int[] c : new int[][]{{in0 + lane + 2, in0 + lane + 2}, {in1 - lane - 2, in0 + lane + 2}, {in0 + lane + 2, in1 - lane - 2}, {in1 - lane - 2, in1 - lane - 2}}) {
+            for (int dx = 0; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) for (int y = BASE_Y + 1; y <= BASE_Y + 2; y++) set(pos, ox + c[0] + dx, y, oz + c[1] + dz, tyre);
+        }
+        lampPosts(pos, room);
+        stands(pos, room, true, Blocks.STONE_BRICKS.defaultBlockState());
+    }
+
+    /**
+     * Floor 11's parade ground: a red route down the middle, stands of seats either side, and a parade float
+     * (a coloured platform with a giant figure on it) to fight round.
+     */
+    private void paradeGround(BlockPos.MutableBlockPos pos, Room room) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState route = Blocks.WOOL.red().defaultBlockState();
+        for (int x = 1; x < ROOM - 1; x++) {
+            for (int z = MID - 2; z <= MID + 2; z++) set(pos, ox + x, BASE_Y, oz + z, Math.abs(z - MID) == 2 ? Blocks.WOOL.yellow().defaultBlockState() : route);
+        }
+        stands(pos, room, true, Blocks.DYED_TERRACOTTA.blue().defaultBlockState());
+        stands(pos, room, false, Blocks.DYED_TERRACOTTA.white().defaultBlockState());
+        lampPosts(pos, room);
+        // The float sits on the route, off to one side of the middle.
+        int fx = rng.nextBoolean() ? 5 : ROOM - 14;
+        BlockState[] colours = {Blocks.WOOL.orange().defaultBlockState(), Blocks.WOOL.magenta().defaultBlockState(),
+                Blocks.WOOL.lime().defaultBlockState(), Blocks.WOOL.lightBlue().defaultBlockState()};
+        BlockState deck = colours[rng.nextInt(colours.length)];
+        for (int x = fx; x < fx + 9; x++) {
+            for (int z = MID - 3; z <= MID + 3; z++) {
+                boolean wheel = (x == fx || x == fx + 8) && Math.abs(z - MID) == 3;
+                set(pos, ox + x, BASE_Y + 1, oz + z, wheel ? Blocks.COAL_BLOCK.defaultBlockState() : deck);
+            }
+        }
+        // The giant figure: legs, body, arms and a glowing head.
+        BlockState body = colours[rng.nextInt(colours.length)];
+        int cx = fx + 4;
+        for (int y = BASE_Y + 2; y <= BASE_Y + 4; y++) { set(pos, ox + cx - 1, y, oz + MID, body); set(pos, ox + cx + 1, y, oz + MID, body); }
+        for (int y = BASE_Y + 5; y <= BASE_Y + 8; y++) for (int dx = -1; dx <= 1; dx++) set(pos, ox + cx + dx, y, oz + MID, body);
+        for (int dx = -3; dx <= 3; dx++) set(pos, ox + cx + dx, BASE_Y + 7, oz + MID, body);
+        for (int dx = -1; dx <= 1; dx++) for (int dy = 9; dy <= 10; dy++) set(pos, ox + cx + dx, BASE_Y + dy, oz + MID, Blocks.GLOWSTONE.defaultBlockState());
+    }
+
+    /**
+     * Floor 12's trial halls: twice as tall as elsewhere, with a stepped dais in the middle, gold braziers
+     * at its corners and a gold band round the walls.
+     */
+    private void temple(BlockPos.MutableBlockPos pos, Room room, int top) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        BlockState step = Blocks.SMOOTH_QUARTZ.defaultBlockState();
+        for (int x = MID - 6; x <= MID + 6; x++) {
+            for (int z = MID - 6; z <= MID + 6; z++) {
+                int d = Math.max(Math.abs(x - MID), Math.abs(z - MID));
+                if (d >= 5) set(pos, ox + x, BASE_Y + 1, oz + z, step);
+            }
+        }
+        BlockState gold = Blocks.GOLD_BLOCK.defaultBlockState();
+        for (int[] c : new int[][]{{MID - 6, MID - 6}, {MID + 6, MID - 6}, {MID - 6, MID + 6}, {MID + 6, MID + 6}}) {
+            set(pos, ox + c[0], BASE_Y + 2, oz + c[1], gold);
+            set(pos, ox + c[0], BASE_Y + 3, oz + c[1], Blocks.SOUL_CAMPFIRE.defaultBlockState());
+        }
+        int band = BASE_Y + 12;
+        for (int a = 0; a < ROOM; a++) {
+            set(pos, ox + a, band, oz, gold);
+            set(pos, ox + a, band, oz + ROOM - 1, gold);
+            set(pos, ox, band, oz + a, gold);
+            set(pos, ox + ROOM - 1, band, oz + a, gold);
+        }
+        if (rng.nextInt(2) == 0 && room.pool == 0) {
+            room.ledge = true;
+            ledge(pos, room, top);
+        }
+    }
+
+    /** A solid column from the floor up to {@code yTop} (inclusive). */
+    private void column(BlockPos.MutableBlockPos pos, int x, int z, int yTop, BlockState b) {
+        for (int y = BASE_Y + 1; y <= yTop; y++) set(pos, x, y, z, b);
+    }
+
+    /**
+     * Floors 13 to 18 each get their own room dressing, kept to the middle of the room so the doorways,
+     * the ledge and the walls stay clear:
+     * 13 bookshelf stacks with lecterns and sea lanterns, 14 ice pillars and snow, 15 sculk and amethyst,
+     * 16 magma floors and basalt columns round fire pits, 17 gold-trimmed columns, red carpet and chandeliers,
+     * 18 end-stone islands with purpur pillars and chorus plants.
+     */
+    private void deepDressing(BlockPos.MutableBlockPos pos, Room room, int top) {
+        int ox = room.min.getX(), oz = room.min.getZ();
+        int lo = 7, hi = ROOM - 8;
+        switch (theme) {
+            case ARCHIVE -> {
+                BlockState shelf = Blocks.BOOKSHELF.defaultBlockState();
+                for (int x = lo; x <= hi; x += 4) {
+                    if (Math.abs(x - MID) <= HALL_HALF) continue;
+                    for (int z = lo; z <= hi; z++) {
+                        if (Math.abs(z - MID) <= 1) continue;
+                        column(pos, ox + x, oz + z, BASE_Y + 4, shelf);
+                    }
+                    set(pos, ox + x, BASE_Y + 5, oz + lo, Blocks.SEA_LANTERN.defaultBlockState());
+                    set(pos, ox + x, BASE_Y + 5, oz + hi, Blocks.SEA_LANTERN.defaultBlockState());
+                }
+                set(pos, ox + MID, BASE_Y + 1, oz + MID, Blocks.LECTERN.defaultBlockState());
+                for (int x = 2; x < ROOM - 2; x++) if (rng.nextInt(3) == 0) set(pos, ox + x, BASE_Y, oz + MID, Blocks.PRISMARINE.defaultBlockState());
+            }
+            case FROSTVAULT -> {
+                for (int i = 0; i < 6; i++) {
+                    int x = lo + rng.nextInt(hi - lo + 1), z = lo + rng.nextInt(hi - lo + 1);
+                    if (Math.abs(x - MID) <= HALL_HALF || Math.abs(z - MID) <= HALL_HALF) continue;
+                    int h = 3 + rng.nextInt(8);
+                    column(pos, ox + x, oz + z, BASE_Y + h, Blocks.PACKED_ICE.defaultBlockState());
+                    set(pos, ox + x, BASE_Y + h + 1, oz + z, Blocks.SNOW.defaultBlockState());
+                }
+                for (int x = 2; x < ROOM - 2; x++) {
+                    for (int z = 2; z < ROOM - 2; z++) {
+                        int r = rng.nextInt(10);
+                        if (r == 0) set(pos, ox + x, BASE_Y, oz + z, Blocks.BLUE_ICE.defaultBlockState());
+                        else if (r == 1) set(pos, ox + x, BASE_Y, oz + z, Blocks.SNOW_BLOCK.defaultBlockState());
+                    }
+                }
+            }
+            case ECHOES -> {
+                for (int x = 2; x < ROOM - 2; x++) {
+                    for (int z = 2; z < ROOM - 2; z++) {
+                        if (rng.nextInt(4) == 0) set(pos, ox + x, BASE_Y, oz + z, Blocks.SCULK.defaultBlockState());
+                    }
+                }
+                for (int i = 0; i < 5; i++) {
+                    int x = lo + rng.nextInt(hi - lo + 1), z = lo + rng.nextInt(hi - lo + 1);
+                    if (Math.abs(x - MID) <= HALL_HALF || Math.abs(z - MID) <= HALL_HALF) continue;
+                    int h = 2 + rng.nextInt(4);
+                    column(pos, ox + x, oz + z, BASE_Y + h, Blocks.AMETHYST_BLOCK.defaultBlockState());
+                    set(pos, ox + x, BASE_Y + h + 1, oz + z, Blocks.AMETHYST_CLUSTER.defaultBlockState());
+                }
+                for (int x = lo; x <= hi; x += 6) {
+                    for (int z = lo; z <= hi; z += 6) {
+                        if (Math.abs(x - MID) > HALL_HALF && Math.abs(z - MID) > HALL_HALF) set(pos, ox + x, BASE_Y, oz + z, Blocks.SHROOMLIGHT.defaultBlockState());
+                    }
+                }
+            }
+            case FURNACE -> {
+                for (int x = 2; x < ROOM - 2; x++) {
+                    for (int z = 2; z < ROOM - 2; z++) {
+                        if (rng.nextInt(5) == 0) set(pos, ox + x, BASE_Y, oz + z, Blocks.MAGMA_BLOCK.defaultBlockState());
+                    }
+                }
+                for (int[] c : new int[][]{{lo, lo}, {hi, lo}, {lo, hi}, {hi, hi}}) {
+                    column(pos, ox + c[0], oz + c[1], top - 1, Blocks.BASALT.defaultBlockState());
+                    set(pos, ox + c[0] + (c[0] < MID ? 2 : -2), BASE_Y + 1, oz + c[1] + (c[1] < MID ? 2 : -2), Blocks.CAMPFIRE.defaultBlockState());
+                }
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                    set(pos, ox + MID + dx, BASE_Y + 1, oz + MID + dz, Math.abs(dx) + Math.abs(dz) == 0 ? Blocks.CAMPFIRE.defaultBlockState() : Blocks.NETHER_BRICKS.defaultBlockState());
+                }
+            }
+            case GILDED -> {
+                BlockState carpet = Blocks.CARPET.red().defaultBlockState();
+                for (int x = 2; x < ROOM - 2; x++) for (int z = MID - 1; z <= MID + 1; z++) set(pos, ox + x, BASE_Y + 1, oz + z, carpet);
+                for (int z = 2; z < ROOM - 2; z++) for (int x = MID - 1; x <= MID + 1; x++) set(pos, ox + x, BASE_Y + 1, oz + z, carpet);
+                for (int[] c : new int[][]{{lo, lo}, {hi, lo}, {lo, hi}, {hi, hi}, {MID, lo}, {MID, hi}, {lo, MID}, {hi, MID}}) {
+                    if (c[0] == MID || c[1] == MID) {
+                        set(pos, ox + c[0], top - 1, oz + c[1], Blocks.IRON_CHAIN.defaultBlockState());
+                        set(pos, ox + c[0], top - 2, oz + c[1], Blocks.GOLD_BLOCK.defaultBlockState());
+                        set(pos, ox + c[0], top - 3, oz + c[1], Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
+                        continue;
+                    }
+                    column(pos, ox + c[0], oz + c[1], top - 1, Blocks.QUARTZ_PILLAR.defaultBlockState());
+                    set(pos, ox + c[0], BASE_Y + 1, oz + c[1], Blocks.GOLD_BLOCK.defaultBlockState());
+                    set(pos, ox + c[0], top - 1, oz + c[1], Blocks.GOLD_BLOCK.defaultBlockState());
+                }
+            }
+            case HOLLOW -> {
+                for (int i = 0; i < 4; i++) {
+                    int cx = lo + rng.nextInt(hi - lo + 1), cz = lo + rng.nextInt(hi - lo + 1);
+                    if (Math.abs(cx - MID) <= HALL_HALF + 2 || Math.abs(cz - MID) <= HALL_HALF + 2) continue;
+                    for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                        if (dx * dx + dz * dz <= 5) set(pos, ox + cx + dx, BASE_Y + 1, oz + cz + dz, Blocks.END_STONE.defaultBlockState());
+                    }
+                    if (rng.nextBoolean()) {
+                        column(pos, ox + cx, oz + cz, BASE_Y + 4 + rng.nextInt(4), Blocks.PURPUR_PILLAR.defaultBlockState());
+                    } else {
+                        set(pos, ox + cx, BASE_Y + 2, oz + cz, Blocks.CHORUS_FLOWER.defaultBlockState());
+                    }
+                    set(pos, ox + cx + 2, BASE_Y + 2, oz + cz, Blocks.END_ROD.defaultBlockState());
+                }
+            }
+            default -> { }
+        }
+        if (rng.nextInt(2) == 0 && room.pool == 0) {
+            room.ledge = true;
+            ledge(pos, room, top);
+        }
     }
 
     /** Track lines across a rail-yard room, as distances from its north wall. */
