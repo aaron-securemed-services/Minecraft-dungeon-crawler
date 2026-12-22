@@ -159,7 +159,28 @@ public enum Theme {
 
     /** Floors under an open (dark red) sky: walled city blocks with houses, streets instead of tunnels. */
     public boolean openSky() {
-        return this == RED_SUN_CITY || this == OVERGROWN_CITY || this == HAUNTED_REPLICA || this == WAR_FUNNEL;
+        return this == RED_SUN_CITY || this == OVERGROWN_CITY || this == HAUNTED_REPLICA || this == WAR_FUNNEL
+                || this == SPEEDWAY || this == PARADE_GROUNDS;
+    }
+
+    /** Floor 10: every block a race track with stands. */
+    public boolean speedway() {
+        return this == SPEEDWAY;
+    }
+
+    /** Floor 11: parade routes with stands and floats. */
+    public boolean parade() {
+        return this == PARADE_GROUNDS;
+    }
+
+    /** Floors 13 to 18: each has its own room dressing (see Floor.deepDressing). */
+    public boolean deep() {
+        return ordinal() >= ARCHIVE.ordinal();
+    }
+
+    /** Floor 12: towering trial halls with a dais in each. */
+    public boolean temple() {
+        return this == PROVING_HALLS;
     }
 
     /** Floor 7: glass rooms over the void, each a small see-through maze. */
