@@ -232,6 +232,29 @@ final class Demo {
                 DungeonCrawl.LOG.info("DEMO KEY F1");
             });
             step(80, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_fight_room"));
+            // Floor 5: one view of each quarter's style.
+            for (int style = 1; style <= 3; style++) {
+                final int st = style;
+                Floor.Room[] q = new Floor.Room[1];
+                step(20, () -> {
+                    if (!floor().theme.quarters()) return;
+                    q[0] = nearest(r -> floor().quarterStyle(r) == st && r.type == Floor.RoomType.MONSTER);
+                    if (q[0] == null) return;
+                    p().setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+                    BlockPos m = q[0].min;
+                    look(new Vec3(m.getX() + 2.5, m.getY() + 1, m.getZ() + Floor.MID + 0.5), -90f, 0f);
+                });
+                step(60, () -> {
+                    if (q[0] == null) return;
+                    freeze();
+                    p().setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                    BlockPos m = q[0].min;
+                    aim(new Vec3(m.getX() + 2.5, m.getY() + 4, m.getZ() + 2.5), new Vec3(m.getX() + Floor.ROOM - 4, m.getY() + 2, m.getZ() + Floor.ROOM - 4));
+                });
+                step(80, () -> {
+                    if (q[0] != null) DungeonCrawl.LOG.info("DEMO SHOT {}", tag + "_quarter" + st);
+                });
+            }
             // Cave floors: two rooms knocked together into one cavern, seen from the far wall, low and high.
             Floor.Room[] cave = new Floor.Room[1];
             step(20, () -> {
