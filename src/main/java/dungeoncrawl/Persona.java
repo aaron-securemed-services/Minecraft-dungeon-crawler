@@ -130,7 +130,9 @@ public final class Persona {
         FROST_STORM("Frost Storm", "snowball", 10, 12, true, "An ice storm hits where you look (up to 20 blocks): damages and slows every monster within 4 blocks."),
         CLOCKWORK_HOUNDS("Clockwork Hounds", "bone", 45, 18, true, "Summons two hounds that fight for you for 45 seconds."),
         MAGIC_MISSILE("Magic Missile", "end_rod", 2, 4, true, "Fires a beam of pure magic at the monster nearest your crosshair (up to 24 blocks). It never misses."),
-        ARCANE_SHIELD("Arcane Shield", "heart_of_the_sea", 30, 12, true, "A bubble of force surrounds you for 5 seconds (a little longer every spell level): you take no damage at all.");
+        ARCANE_SHIELD("Arcane Shield", "heart_of_the_sea", 30, 12, true, "A bubble of force surrounds you for 5 seconds (a little longer every spell level): you take no damage at all."),
+        BULWARK_DOME("Bulwark Dome", "shield", 40, 15, true, "Raises a dome of force 5 blocks wide around where you stand for 8 seconds (longer every spell level): monsters are pushed out, their arrows and fireballs stop at the wall, and crawlers inside take less damage."),
+        MAGMA_WALK("Magma Walk", "magma_cream", 30, 10, true, "For 10 seconds you can't burn, and every monster you pass close to (2 blocks) is set on fire and scorched.");
 
         public final String title;
         final String model;
@@ -581,8 +583,101 @@ public final class Persona {
         return best;
     }
 
+    /** A Bulwark Dome standing in the world. */
+    record Dome(ServerLevel level, Vec3 centre, long until) {}
+
+    static final double DOME_RADIUS = 5;
+    private static final List<Dome> domes = new java.util.ArrayList<>();
+
+    static double domeSeconds(int spellLevel) {
+        return 8 + 0.5 * (spellLevel - 1);
+    }
+
+    /** True if a dome is up around this point. */
+    public static boolean insideDome(ServerLevel level, Vec3 at) {
+        for (Dome d : domes) if (d.level == level && d.centre.distanceTo(at) < DOME_RADIUS) return true;
+        return false;
+    }
+
+    private static void tickDomes(net.minecraft.server.MinecraftServer server) {
+        if (domes.isEmpty()) return;
+        long now = server.getTickCount();
+        domes.removeIf(d -> now >= d.until);
+        for (Dome d : domes) {
+            ServerLevel level = d.level;
+            AABB box = new AABB(d.centre, d.centre).inflate(DOME_RADIUS + 1);
+            // Monsters inside are shoved back out through the wall.
+            for (Mob m : level.getEntitiesOfClass(Mob.class, box, x -> x.isAlive() && x.entityTags().contains(Floor.MOB_TAG) && !(x instanceof WanderingTrader))) {
+                Vec3 off = m.position().subtract(d.centre);
+                Vec3 flat = new Vec3(off.x, 0, off.z);
+                if (flat.length() >= DOME_RADIUS) continue;
+                Vec3 away = flat.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : flat.normalize();
+                m.push(away.x * 0.5, 0.1, away.z * 0.5);
+                if (m.getTarget() != null && m.getTarget().position().distanceTo(d.centre) < DOME_RADIUS) m.getNavigation().stop();
+            }
+            // Monsters' arrows, fireballs and the like stop at the wall.
+            for (net.minecraft.world.entity.projectile.Projectile pr : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class, box,
+                    x -> x.isAlive() && !(x.getOwner() instanceof ServerPlayer) && x.position().distanceTo(d.centre) < DOME_RADIUS + 0.5)) {
+                level.sendParticles(ParticleTypes.ENCHANTED_HIT, pr.getX(), pr.getY(), pr.getZ(), 6, 0.1, 0.1, 0.1, 0.1);
+                pr.discard();
+            }
+            // Crawlers inside are toughened.
+            for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, box, x -> x.isAlive() && !x.isSpectator() && x.position().distanceTo(d.centre) < DOME_RADIUS)) {
+                p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 25, 1, true, false, true));
+            }
+            if (now % 10 == 0) {
+                // The shell: a ring of sparkles at a few heights.
+                for (int i = 0; i < 24; i++) {
+                    double a = Math.PI * 2 * i / 24;
+                    for (double h : new double[]{0.2, 2.0, 3.6}) {
+                        double r = Math.sqrt(Math.max(0, DOME_RADIUS * DOME_RADIUS - h * h));
+                        level.sendParticles(ParticleTypes.END_ROD, d.centre.x + Math.cos(a) * r, d.centre.y + h, d.centre.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+                    }
+                }
+                level.sendParticles(ParticleTypes.END_ROD, d.centre.x, d.centre.y + DOME_RADIUS, d.centre.z, 3, 0.4, 0, 0.4, 0);
+            }
+        }
+    }
+
+    private static final Map<java.util.UUID, Long> magmaUntil = new HashMap<>();
+    private static int magmaPulse;
+
+    public static boolean magmaWalking(ServerPlayer player) {
+        Long until = magmaUntil.get(player.getUUID());
+        return until != null && player.level().getServer().getTickCount() < until;
+    }
+
+    private static void tickMagma(net.minecraft.server.MinecraftServer server) {
+        if (magmaUntil.isEmpty()) return;
+        long now = server.getTickCount();
+        magmaUntil.entrySet().removeIf(e -> now >= e.getValue());
+        if (++magmaPulse % 5 != 0) return;
+        for (java.util.UUID id : magmaUntil.keySet()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null || !p.isAlive()) continue;
+            ServerLevel level = (ServerLevel) p.level();
+            Store.PlayerData d = Store.get(id);
+            Run r = DungeonCrawl.runOf(id);
+            Run.Member mem = r == null ? null : r.members.get(id);
+            float dmg = (float) ((1 + (mem == null ? 1 : mem.floor) * 0.3) * (1 + 0.08 * (spellLevel(d, Spell.MAGMA_WALK) - 1)) * Stats.spellPower(d));
+            for (Mob m : monstersNear(p, 2)) {
+                m.igniteForSeconds(4);
+                m.hurtServer(level, p.damageSources().indirectMagic(p, p), dmg);
+            }
+            level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.5, 0.05, 0.5, 0.01);
+            level.sendParticles(ParticleTypes.LAVA, p.getX(), p.getY() + 0.1, p.getZ(), 1, 0.3, 0, 0.3, 0);
+        }
+    }
+
+    public static void clearDomes() {
+        magmaUntil.clear();
+        domes.clear();
+    }
+
     public static void tick(net.minecraft.server.MinecraftServer server) {
         tickShields(server);
+        tickDomes(server);
+        tickMagma(server);
         if (hounds.isEmpty()) return;
         long now = server.getTickCount();
         ServerLevel level = server.getLevel(DungeonCrawl.DUNGEON);
@@ -779,6 +874,20 @@ public final class Persona {
                     player.sendSystemMessage(Component.literal("No monster in sight. The missile fizzles into the wall.").withStyle(ChatFormatting.GRAY), true);
                 }
                 level.playSound(null, player.blockPosition(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 0.9f, 1.8f);
+            }
+            case MAGMA_WALK -> {
+                magmaUntil.put(player.getUUID(), now + 200);
+                player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 200, 0));
+                player.sendSystemMessage(Component.literal("Magma Walk: 10 seconds. Get close to them.").withStyle(ChatFormatting.GOLD), true);
+                level.playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.8f, 0.8f);
+            }
+            case BULWARK_DOME -> {
+                double secs = domeSeconds(spellLevel(d, spell));
+                domes.add(new Dome(level, player.position(), now + Math.round(secs * 20)));
+                player.sendSystemMessage(Component.literal("Bulwark Dome: up for " + (secs % 1 == 0 ? (int) secs + "" : secs + "") + " seconds. Stay inside it.")
+                        .withStyle(ChatFormatting.AQUA), true);
+                level.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1f, 0.6f);
+                level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8f, 1.2f);
             }
             case ARCANE_SHIELD -> {
                 double secs = shieldSeconds(spellLevel(d, spell));

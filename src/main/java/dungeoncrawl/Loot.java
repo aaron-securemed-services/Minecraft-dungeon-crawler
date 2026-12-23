@@ -220,6 +220,11 @@ public final class Loot {
         }
         // Extras: bomb parts and bombs in the small boxes, spell tomes in the bigger ones.
         int t = tier.ordinal();
+        // Magic weapons: now and then from gold boxes, often from the bigger ones.
+        if (t >= 1 && rng.nextInt(100) < new int[]{0, 8, 15, 30, 50, 60}[t]) {
+            Arsenal.Weapon[] ws = Arsenal.Weapon.values();
+            out.add(Arsenal.item(ws[rng.nextInt(ws.length)]));
+        }
         if (t <= 2 && rng.nextInt(3) == 0) out.add(Bombs.randomPart(rng));
         if (rng.nextInt(100) < 15 + 10 * t) {
             Bombs.Bomb[] bombs = Bombs.Bomb.values();
@@ -396,6 +401,10 @@ public final class Loot {
         // Spell tomes for the two general-purpose spells; the rest only come from loot boxes.
         offers.add(offer(20, Persona.tome(Persona.Spell.MAGIC_MISSILE)));
         offers.add(offer(35, Persona.tome(Persona.Spell.ARCANE_SHIELD)));
+        offers.add(offer(45, Persona.tome(Persona.Spell.BULWARK_DOME)));
+        if (floor >= 2) offers.add(offer(40, Arsenal.item(Arsenal.Weapon.QUIVER)));
+        if (floor >= 3) offers.add(offer(60, Arsenal.item(Arsenal.Weapon.HEXBORE)));
+        if (floor >= 4) offers.add(offer(55, Arsenal.item(Arsenal.Weapon.RIPSAW)));
         if (floor >= 2) offers.add(offer(8, Alchemy.manaDraught()));
         // Loot boxes
         offers.add(offer(15, box(Tier.BRONZE)));

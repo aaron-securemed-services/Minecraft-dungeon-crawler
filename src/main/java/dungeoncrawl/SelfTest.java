@@ -848,6 +848,55 @@ final class SelfTest {
         boolean allowed = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
                 .allowDamage(p(), level.damageSources().generic(), 5f);
         check(!allowed, "arcane shield blocks damage");
+        // Hexbore: a point-blank blast hits the monster with several pellets and costs mana.
+        look(c.getX() + 0.5, c.getY(), c.getZ() - 2.5, 0f, 0f);
+        net.minecraft.world.entity.monster.zombie.Zombie z2 = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        z2.snapTo(c.getX() + 0.5, c.getY(), c.getZ(), 180f, 0f);
+        z2.setNoAi(true);
+        floor().tag(z2);
+        level.addFreshEntity(z2);
+        ItemStack gun = Arsenal.item(Arsenal.Weapon.HEXBORE);
+        check(Arsenal.typeOf(gun) == Arsenal.Weapon.HEXBORE, "hexbore item is recognised");
+        member().mana = 100;
+        float hpBefore = z2.getHealth();
+        int pellets = Arsenal.fire(p(), member(), gun, Arsenal.Weapon.HEXBORE);
+        check(pellets >= 3 && z2.getHealth() < hpBefore, "hexbore blast hits with " + pellets + " pellets: " + hpBefore + " -> " + z2.getHealth());
+        check(member().mana == 100 - Arsenal.Weapon.HEXBORE.manaCost, "hexbore shot costs mana");
+        check(Arsenal.fire(p(), member(), gun, Arsenal.Weapon.HEXBORE) == -1, "hexbore has to recharge between shots");
+        check(Arsenal.pelletDamage(10, 2) > Arsenal.pelletDamage(10, 11), "hexbore pellets hit harder up close");
+        z2.discard();
+        // Ripsaw Gauntlet and Endless Quiver: each hits the monster in front of you.
+        for (Arsenal.Weapon w : new Arsenal.Weapon[]{Arsenal.Weapon.RIPSAW, Arsenal.Weapon.QUIVER}) {
+            net.minecraft.world.entity.monster.zombie.Zombie z3 = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+            z3.snapTo(p().getX(), p().getY(), p().getZ() + 2.5, 180f, 0f);
+            z3.setNoAi(true);
+            floor().tag(z3);
+            level.addFreshEntity(z3);
+            member().mana = 100;
+            float hp0 = z3.getHealth();
+            int n = Arsenal.fire(p(), member(), Arsenal.item(w), w);
+            check(n >= 1 && z3.getHealth() < hp0, w.title + " hits the monster in front: " + hp0 + " -> " + z3.getHealth());
+            z3.discard();
+        }
+        // Bulwark Dome: up round the caster, pushes monsters out, stops their arrows.
+        member().mana = 100;
+        check(Persona.cast(p(), member(), Persona.Spell.BULWARK_DOME) && Persona.insideDome(level, p().position()), "bulwark dome is up round the caster");
+        net.minecraft.world.entity.projectile.arrow.Arrow stray = new net.minecraft.world.entity.projectile.arrow.Arrow(level, p().getX() + 1, p().getY() + 1, p().getZ(), new ItemStack(net.minecraft.world.item.Items.ARROW), null);
+        level.addFreshEntity(stray);
+        Persona.tick(server);
+        check(!stray.isAlive(), "bulwark dome stops a monster's arrow");
+        // Magma Walk: monsters that come close catch fire.
+        member().mana = 100;
+        net.minecraft.world.entity.monster.zombie.Zombie z4 = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        z4.snapTo(p().getX() + 1, p().getY(), p().getZ(), 0f, 0f);
+        z4.setNoAi(true);
+        floor().tag(z4);
+        level.addFreshEntity(z4);
+        check(Persona.cast(p(), member(), Persona.Spell.MAGMA_WALK) && Persona.magmaWalking(p()), "magma walk is on");
+        for (int i = 0; i < 5; i++) Persona.tick(server);
+        check(z4.isOnFire() || z4.getRemainingFireTicks() > 0, "magma walk sets a close monster on fire");
+        z4.discard();
+        Persona.clearDomes();
         // Trades over 64 emeralds use both cost slots, and the new tomes are for sale.
         boolean slotsOk = true, missile = false, shield = false;
         for (var o : Loot.shopOffers(Run.FINAL_FLOOR, level)) {
