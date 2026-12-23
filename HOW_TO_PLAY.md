@@ -61,15 +61,23 @@ clearing, stock up in a safe room, then go for the guardian together.
 
 | Floors | Rooms | Safe rooms | District bosses | Time |
 | --- | --- | --- | --- | --- |
-| 1–2 | 16 (4×4) | 1 | 1 (from floor 2) | 39 minutes |
-| 3–4 | 25 (5×5) | 1 | 1 | 52 minutes |
-| 5–6 | 36 (6×6) | 2 | 2 | 1 h 9 min |
-| 7–8 | 49 (7×7) | 2 | 2 | 1 h 28 min |
-| 9–10 | 64 (8×8) | 3 | 3 | 1 h 51 min |
-| 11–12 | 81 (9×9) | 3 | 3 | 2 h 16 min |
-| 13–14 | 100 (10×10) | 4 | 4 | 2 h 45 min |
-| 15–16 | 121 (11×11) | 4 | 4 | 3 h 16 min |
-| 17–18 | 144 (12×12) | 5 | 5 | 3 h 51 min |
+| 1 | 121 (11×11) | 3 | 0 | 55 minutes |
+| 2 | 121 (11×11) | 3 | 4 | 55 minutes |
+| 3 | 144 (12×12) | 4 | 5 | 1 h 3 min |
+| 4 | 169 (13×13) | 5 | 5 | 1 h 11 min |
+| 5 | 196 (14×14) | 5 | 6 | 1 h 20 min |
+| 6 | 225 (15×15) | 6 | 6 | 1 h 30 min |
+| 7 | 256 (16×16) | 7 | 7 | 1 h 40 min |
+| 8 | 289 (17×17) | 8 | 7 | 1 h 51 min |
+| 9–10 | 324 (18×18) | 9 | 8 | 2 h 3 min |
+| 11 | 361 (19×19) | 9 | 8 | 2 h 15 min |
+| 12 | 400 (20×20) | 10 | 9 | 2 h 28 min |
+| 13 | 441 (21×21) | 11 | 9 | 2 h 42 min |
+| 14 | 484 (22×22) | 12 | 10 | 2 h 56 min |
+| 15 | 529 (23×23) | 12 | 10 | 3 h 11 min |
+| 16 | 576 (24×24) | 12 | 11 | 3 h 27 min |
+| 17 | 625 (25×25) | 12 | 11 | 3 h 43 min |
+| 18 | 676 (26×26) | 12 | 12 | 4 h 0 min |
 
 `/crawl timer` shows the times. An operator can make every floor faster or slower with
 `/crawl timer <percent>` (25 to 400; 50 halves the clock, 200 doubles it). It applies to floors
@@ -84,26 +92,32 @@ Every floor has its own theme, modelled on the floors in the books: its own bloc
 monster mix and guardian. The first two floors are the tutorial tunnels, and their safe rooms
 have a red-and-white checkered diner floor.
 
+Floors are **huge**: rooms are 31 blocks across with 14-block ceilings, joined by 7-wide halls,
+and floor 1 is already about 500 blocks across (floor 18 is over 1,100). Many rooms have a
+walkway ledge round the walls. Each floor is its own world:
+
 | Floor | Theme | What it's like | Guardian |
 | --- | --- | --- | --- |
-| 1 | The Training Tunnels | Stone-brick tunnels, zombies, spiders, skeletons | Grubwick the Unwashed (zombie) |
+| 1 | The Training Tunnels | Rough caverns with domed rock ceilings and dripstone, rooms knocked together | Grubwick the Unwashed (zombie) |
 | 2 | The Lower Tunnels | Damp, mossy tunnels; drowned join in | Old Brinegut (drowned) |
-| 3 | The Red Sun City | Brick and timber village under a red glow; bandits, witches | The Ringmaster (illusioner) |
-| 4 | The Rail Yards | Iron and coal railway works; robbers and husks | The Stationmaster (vindicator) |
-| 5 | The Four Quarters | Four castle quarters; one is the flooded **Sea Quarter** with a sunken submarine | Lusca, the Brood Mother (elder guardian) |
-| 6 | The Hunting Grounds | A jungle-swallowed city: **raptor packs**, and **Hunters** who track you down | Big Tina (ravager), with Kiwi |
-| 7 | The Glass Maze | A bright fairytale maze of glass | The Glass Witch (witch) |
-| 8 | The Haunted Replica | A pale, ghostly copy of a home town | The Collector (evoker) |
-| 9 | The War Funnel | Blood-red fortress streets of rival armies | The Warlord (vindicator) |
-| 10 | The Speedway | Asphalt and hazard stripes; ravagers on the loose | The Derby Champion (ravager) |
-| 11 | The Parade Grounds | Gaudy parade floats and an arena | The Parade Beast (zoglin) |
-| 12 | The Proving Halls | Golden halls where the gods hold their games | The Bored God (blaze) |
-| 13 | The Drowned Archive | Flooded library | The Head Archivist (evoker) |
-| 14 | The Frost Vault | Ice and packed snow | The Pale Warden (stray) |
-| 15 | The Echoing Deep | Deepslate and sculk | The Howling Hush (breeze) |
-| 16 | The Furnace | Blackstone and magma | The Cinder Baron (wither skeleton) |
-| 17 | The Gilded Court | Gold and quartz | Duchess Gorehoof (zoglin) |
-| 18 | The Hollow | The end of the dungeon | The Hollow King (ravager) |
+| 3 | The Red Sun City | Open-sky city blocks with houses and lamp-lit streets under a red glow; bandits, witches | The Ringmaster (illusioner) |
+| 4 | The Rail Yards | Rail tracks, girders and train cars; robbers and husks | The Stationmaster (vindicator) |
+| 5 | The Four Quarters | Castle, jungle and fortress quarters, plus the flooded **Sea Quarter** with a sunken submarine | Lusca, the Brood Mother (elder guardian) |
+| 6 | The Hunting Grounds | A jungle-swallowed ruined city with trees: **raptor packs**, and **Hunters** who track you down | Big Tina (ravager), with Kiwi |
+| 7 | The Glass Maze | Glass rooms over the void, with glass screens that make each room a small maze | The Glass Witch (witch) |
+| 8 | The Haunted Replica | A grey, cobwebbed copy of a home town under an open sky | The Collector (evoker) |
+| 9 | The War Funnel | Army camps with tents in two armies' colours round the guardian's fortress | The Warlord (vindicator) |
+| 10 | The Speedway | Race tracks with kerbs, tyre stacks and stands; ravagers on the loose | The Derby Champion (ravager) |
+| 11 | The Parade Grounds | Parade routes between stands, with floats carrying giant figures | The Parade Beast (zoglin) |
+| 12 | The Proving Halls | Temple halls twice as tall, each with a dais and gold braziers | The Bored God (blaze) |
+| 13 | The Drowned Archive | Bookshelf stacks lit by sea lanterns | The Head Archivist (evoker) |
+| 14 | The Frost Vault | Ice pillars, blue ice and snow | The Pale Warden (stray) |
+| 15 | The Echoing Deep | Sculk floors and amethyst crystals | The Howling Hush (breeze) |
+| 16 | The Furnace | Magma floors, basalt columns and fire pits | The Cinder Baron (wither skeleton) |
+| 17 | The Gilded Court | Gold-trimmed columns, red carpet and chandeliers | Duchess Gorehoof (zoglin) |
+| 18 | The Hollow | End-stone islands with purpur pillars and chorus plants | The Hollow King (ravager) |
+
+A floor is built a piece at a time while you play, so arriving never freezes the game.
 
 Floors 13 to 18 haven't been written in the books yet, so those are our own.
 
@@ -384,8 +398,8 @@ your journal remind you when you have points waiting. Stats are kept between run
 
 Spells are skills, not loot: **you never drop them when you die**, and they're back in your
 inventory when you respawn. Your class gives you one spell (see the class table). You can learn more from **spell tomes**,
-which turn up in Silver loot boxes and better (the Quartermaster also sells the **Magic Missile**
-and **Arcane Shield** tomes). Right-click a tome to learn its spell for good:
+which turn up in Silver loot boxes and better (the Quartermaster also sells the **Magic Missile**,
+**Arcane Shield** and **Bulwark Dome** tomes). Right-click a tome to learn its spell for good:
 from then on its spell item appears in your inventory whenever you're in the dungeon.
 **You can only learn a spell if its mana cost fits in your max mana**, so a big spell may need
 some Intelligence first.
@@ -404,9 +418,24 @@ their levels.
 | **Clockwork Hounds** | 18 | 45 s | Two hounds fight for you for 45 seconds (needs Intelligence 7+ to learn) |
 | **Magic Missile** | 4 | 2 s | A beam of magic at the monster nearest your crosshair, up to 24 blocks. It never misses. Tome sold by the Quartermaster (20) |
 | **Arcane Shield** | 12 | 30 s | You take **no damage at all** for 5 seconds, plus half a second per spell level (9.5 s at level 10). Tome sold by the Quartermaster (35) |
+| **Bulwark Dome** | 15 | 40 s | A dome 5 blocks wide stands where you cast it for 8 seconds (half a second longer per spell level): monsters are pushed out, their arrows and fireballs stop at the wall, and crawlers inside take less damage. Tome sold by the Quartermaster (45) |
+| **Magma Walk** | 10 | 30 s | For 10 seconds you can't burn, and every monster within 2 blocks of you catches fire and is scorched |
 
 Class spells cost mana too: Ground Slam 8, Arrow Volley 6, Iron Skin 10, Blink Dash 4, Hex Bolt 3,
 Smoke Bomb 8.
+
+## Magic weapons
+
+Magic weapons fire on **right-click** and are paid for with **mana**, not ammo. Each one recharges
+on its own, so you can carry several and switch between them. They hit harder on deeper floors
+and with more spell power (Intelligence). You find them in Silver loot boxes and better, and the
+Quartermaster sells them.
+
+| Weapon | Mana a shot | Recharge | What it does | Quartermaster |
+| --- | --- | --- | --- | --- |
+| **Hexbore** | 3 | 1.2 s | A magic shotgun: 7 hex pellets in a cone, up to 12 blocks. Hits hardest up close and knocks monsters back | 60, from floor 3 |
+| **Ripsaw Gauntlet** | 2 | 0.8 s | A whirling saw hits every monster within 4 blocks in front of you | 55, from floor 4 |
+| **Endless Quiver** | 2 | 0.7 s | A glowing bolt flies straight through every monster in a line, up to 30 blocks | 40, from floor 2 |
 
 ## Monsters: elites, district bosses and guardians
 
@@ -702,7 +731,7 @@ embers) and background sounds and music. The Sea Quarter's water is teal and mur
 Grounds are green and full of spores, the Frost Vault snows and the Furnace glows orange.
 
 **For shadows, reflections and glowing light, use the one-click modpack:**
-[`downloads/dungeon-crawl-0.11.1.mrpack`](downloads/dungeon-crawl-0.11.1.mrpack). It installs
+[`downloads/dungeon-crawl-0.12.0.mrpack`](downloads/dungeon-crawl-0.12.0.mrpack). It installs
 Dungeon Crawl with three well-known free mods, downloaded from their official Modrinth pages:
 **Sodium** (a faster game), **Iris** (runs shaders) and the **Complementary Reimagined** shader
 pack, already switched on.
