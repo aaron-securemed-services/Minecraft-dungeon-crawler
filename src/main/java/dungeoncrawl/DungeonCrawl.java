@@ -130,6 +130,7 @@ public class DungeonCrawl implements ModInitializer {
             Store.load(server);
             Locker.init(server);
             Bombs.clear();
+            Persona.clearDomes();
             Companions.clear();
             Monsters.load();
             loadPaused();
@@ -260,6 +261,17 @@ public class DungeonCrawl implements ModInitializer {
                     return InteractionResult.FAIL;
                 }
                 Persona.cast(sp, m, spell);
+                return InteractionResult.SUCCESS;
+            }
+            Arsenal.Weapon weapon = Arsenal.typeOf(held);
+            if (weapon != null) {
+                Run r = runOf(sp.getUUID());
+                Run.Member m = r == null ? null : r.members.get(sp.getUUID());
+                if (m == null || m.ghost || !sp.isAlive() || !sp.level().dimension().equals(DUNGEON)) {
+                    sp.sendSystemMessage(Component.literal("Magic weapons only work inside the dungeon.").withStyle(ChatFormatting.GRAY), true);
+                    return InteractionResult.FAIL;
+                }
+                Arsenal.fire(sp, m, held, weapon);
                 return InteractionResult.SUCCESS;
             }
             Bombs.Bomb bomb = Bombs.typeOf(held);
