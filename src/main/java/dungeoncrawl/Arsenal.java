@@ -33,7 +33,11 @@ public final class Arsenal {
 
     public enum Weapon {
         HEXBORE("Hexbore", "crossbow", 0xB388FF, 3, 24,
-                "Right-click to fire a blast of 7 hex pellets in a cone (up to 12 blocks). Hits hardest up close and knocks monsters back. Costs 3 mana a shot.");
+                "Right-click to fire a blast of 7 hex pellets in a cone (up to 12 blocks). Hits hardest up close and knocks monsters back. Costs 3 mana a shot."),
+        RIPSAW("Ripsaw Gauntlet", "netherite_axe", 0xFF7043, 2, 16,
+                "Right-click to rip a whirling saw through every monster in front of you (up to 4 blocks). Costs 2 mana."),
+        QUIVER("Endless Quiver", "bow", 0x80DEEA, 2, 14,
+                "Right-click to loose a glowing bolt that flies straight through every monster in a line (up to 30 blocks). Needs no arrows. Costs 2 mana.");
 
         public final String title;
         final String model;
@@ -56,6 +60,9 @@ public final class Arsenal {
         ItemStack stack = new ItemStack(Items.WARPED_FUNGUS_ON_A_STICK);
         stack.set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace(weapon.model));
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(weapon.title).withStyle(s -> s.withItalic(false).withBold(true)).withColor(weapon.color));
+        // Each weapon recharges on its own, not with everything else made from the same base item.
+        stack.set(DataComponents.USE_COOLDOWN, new net.minecraft.world.item.component.UseCooldown(weapon.cooldownTicks / 20f,
+                java.util.Optional.of(Identifier.fromNamespaceAndPath("dungeoncrawl", weapon.name().toLowerCase()))));
         stack.remove(DataComponents.MAX_DAMAGE);
         stack.remove(DataComponents.DAMAGE);
         List<Component> lore = new ArrayList<>();
@@ -93,6 +100,77 @@ public final class Arsenal {
             return -1;
         }
         double power = Stats.spellPower(Store.get(player.getUUID()));
+        int hitCount = switch (weapon) {
+            case HEXBORE -> hexbore(player, member, power);
+            case RIPSAW -> ripsaw(player, member, power);
+            case QUIVER -> quiver(player, member, power);
+        };
+        member.mana -= weapon.manaCost;
+        player.getCooldowns().addCooldown(held, weapon.cooldownTicks);
+        return hitCount;
+    }
+
+    private static List<Mob> monstersNear(ServerPlayer player, double r) {
+        return player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(r),
+                m -> m.isAlive() && m.entityTags().contains(Floor.MOB_TAG) && !(m instanceof WanderingTrader));
+    }
+
+    /** The saw: hits every monster within 4 blocks and about 60 degrees of where you look. */
+    private static int ripsaw(ServerPlayer player, Run.Member member, double power) {
+        ServerLevel level = (ServerLevel) player.level();
+        Vec3 look = player.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
+        float dmg = (float) ((3 + member.floor * 0.8) * power);
+        int hits = 0;
+        for (Mob m : monstersNear(player, 5)) {
+            Vec3 to = m.position().subtract(player.position());
+            Vec3 toFlat = new Vec3(to.x, 0, to.z);
+            if (toFlat.length() > 4 || Math.abs(to.y) > 2.5) continue;
+            if (toFlat.length() > 0.5 && toFlat.normalize().dot(flat) < 0.5) continue;
+            m.hurtServer(level, player.damageSources().playerAttack(player), dmg);
+            m.push(flat.x * 0.3, 0.1, flat.z * 0.3);
+            hits++;
+        }
+        for (int i = -3; i <= 3; i++) {
+            double a = Math.atan2(flat.z, flat.x) + i * 0.17;
+            for (double r = 1.5; r <= 3.5; r += 1) {
+                level.sendParticles(ParticleTypes.SWEEP_ATTACK, player.getX() + Math.cos(a) * r, player.getY() + 1, player.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+            }
+        }
+        level.sendParticles(ParticleTypes.CRIT, player.getX() + flat.x * 2, player.getY() + 1, player.getZ() + flat.z * 2, 15, 1, 0.3, 1, 0.3);
+        level.playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 1f, 1.6f);
+        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.8f);
+        return hits;
+    }
+
+    /** The bolt: a straight line up to 30 blocks that pierces every monster on it. */
+    private static int quiver(ServerPlayer player, Run.Member member, double power) {
+        ServerLevel level = (ServerLevel) player.level();
+        Vec3 at = player.getEyePosition();
+        Vec3 step = player.getLookAngle().scale(0.5);
+        float dmg = (float) ((2.5 + member.floor * 0.6) * power);
+        List<Mob> near = monstersNear(player, 31);
+        java.util.Set<Mob> hit = new java.util.HashSet<>();
+        for (int s = 0; s < 60; s++) {
+            at = at.add(step);
+            BlockPos bp = BlockPos.containing(at);
+            if (!level.getBlockState(bp).getCollisionShape(level, bp).isEmpty()) break;
+            if (s % 2 == 0) level.sendParticles(ParticleTypes.GLOW, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+            for (Mob m : near) {
+                if (m.isAlive() && !hit.contains(m) && m.getBoundingBox().inflate(0.3).contains(at)) {
+                    hit.add(m);
+                    m.hurtServer(level, player.damageSources().indirectMagic(player, player), dmg);
+                    level.sendParticles(ParticleTypes.ENCHANTED_HIT, at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.1);
+                }
+            }
+        }
+        level.playSound(null, player.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1f, 1.4f);
+        level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.6f);
+        return hit.size();
+    }
+
+    private static int hexbore(ServerPlayer player, Run.Member member, double power) {
+        ServerLevel level = (ServerLevel) player.level();
         List<Mob> near = level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(13),
                 m -> m.isAlive() && m.entityTags().contains(Floor.MOB_TAG) && !(m instanceof WanderingTrader));
         Vec3 eye = player.getEyePosition();
@@ -136,8 +214,6 @@ public final class Arsenal {
         level.playSound(null, player.blockPosition(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.6f, 0.7f);
         player.push(-look.x * 0.25, 0, -look.z * 0.25);
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
-        member.mana -= weapon.manaCost;
-        player.getCooldowns().addCooldown(held, weapon.cooldownTicks);
         return hits;
     }
 }
