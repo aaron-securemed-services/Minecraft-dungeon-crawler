@@ -72,6 +72,7 @@ public final class CheatSheet {
         if (s.has(DataComponents.CUSTOM_DATA)) {
             String tag = s.get(DataComponents.CUSTOM_DATA).copyTag().toString();
             if (tag.contains("dungeoncrawl_bomb")) return "Bomb";
+            if (tag.contains("dungeoncrawl_weapon")) return "Magic weapon";
             if (tag.contains("dungeoncrawl_tome")) return "Spell tome";
             if (tag.contains("dungeoncrawl_box") || tag.contains("tier")) return "Loot box";
             return "Personal space";
@@ -88,7 +89,7 @@ public final class CheatSheet {
         sections.clear();
         var level = server.overworld();
 
-        section("Spells", "Class spells come with your class on floor 3. Tome spells are learned from Spell Tomes (loot boxes; Magic Missile and Arcane Shield are also sold by the Quartermaster). "
+        section("Spells", "Class spells come with your class on floor 3. Tome spells are learned from Spell Tomes (loot boxes; Magic Missile, Arcane Shield and Bulwark Dome are also sold by the Quartermaster). "
                         + "Spells level up every 10 casts (max 10): stronger each level, and a quarter cheaper from level 5.",
                 "Spell", "Mana", "Recharge (s)", "How to get it", "What it does");
         for (Persona.Spell s : Persona.Spell.values()) {
@@ -142,6 +143,10 @@ public final class CheatSheet {
             row(bombs[i].title, recipe, bombs[i].description);
         }
 
+        section("Magic weapons", "Right-click to use; each shot costs mana and the weapon recharges on its own. Found in Silver loot boxes and better, and sold by the Quartermaster. Stronger on deeper floors and with more spell power.",
+                "Weapon", "Mana a shot", "Recharge (s)", "What it does");
+        for (Arsenal.Weapon w : Arsenal.Weapon.values()) row(w.title, w.manaCost, String.format(java.util.Locale.ROOT, "%.1f", w.cooldownTicks / 20.0), w.description);
+
         section("Quartermaster", "Sells in every start and safe room. Stock grows as you go deeper. Prices are in emeralds.", "Item", "Type", "Price", "From floor");
         Map<String, String[]> seen = new LinkedHashMap<>();
         for (int floor = 1; floor <= Run.FINAL_FLOOR; floor++) {
@@ -153,7 +158,7 @@ public final class CheatSheet {
             }
         }
         List<String[]> shop = new ArrayList<>(seen.values());
-        List<String> order = List.of("Weapon", "Armour", "Ammo", "Potion / survival", "Food", "Bomb", "Spell tome", "Personal space", "Loot box", "Supplies");
+        List<String> order = List.of("Weapon", "Magic weapon", "Armour", "Ammo", "Potion / survival", "Food", "Bomb", "Spell tome", "Personal space", "Loot box", "Supplies");
         shop.sort((a, b) -> {
             int c = Integer.compare(order.indexOf(a[1]), order.indexOf(b[1]));
             if (c != 0) return c;
@@ -176,7 +181,7 @@ public final class CheatSheet {
             if (n == 5) mobs.add("Sea Quarter: Drowned Deckhand, Concierge Shark, Spite Puffer, Sentinel Gun");
             if (n == 6) mobs.add("roaming Hunters after 5 minutes");
             int g = Floor.gridFor(n);
-            int secs = (15 * 60 + g * g * 90);
+            int secs = (int) Math.round(Floor.secondsFor(n) * 100.0 / Store.timerPercent());
             row(n, t.title, g * g + " (" + g + "×" + g + ")", secs >= 3600 ? secs / 3600 + " h " + secs / 60 % 60 + " min" : secs / 60 + " min",
                     t.bossName + " (" + t.boss.getDescription().getString() + ")", String.join(", ", mobs));
         }

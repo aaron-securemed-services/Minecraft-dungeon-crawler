@@ -1,6 +1,6 @@
 # Dungeon Crawl Cheat Sheet
 
-Everything in the mod on one page: version 0.11.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
+Everything in the mod on one page: version 0.12.0. This file is generated from the mod's own data, so it always matches the game. There's also a spreadsheet version: [cheatsheet.xlsx](docs/cheatsheet.xlsx).
 
 - [Spells](#spells)
 - [Races](#races)
@@ -11,6 +11,7 @@ Everything in the mod on one page: version 0.11.0. This file is generated from t
 - [Safe-room tables](#safe-room-tables)
 - [Armorer's Table](#armorers-table)
 - [Bombs](#bombs)
+- [Magic weapons](#magic-weapons)
 - [Quartermaster](#quartermaster)
 - [Pawnbroker](#pawnbroker)
 - [Floors](#floors)
@@ -20,7 +21,7 @@ Everything in the mod on one page: version 0.11.0. This file is generated from t
 
 ## Spells
 
-Class spells come with your class on floor 3. Tome spells are learned from Spell Tomes (loot boxes; Magic Missile and Arcane Shield are also sold by the Quartermaster). Spells level up every 10 casts (max 10): stronger each level, and a quarter cheaper from level 5.
+Class spells come with your class on floor 3. Tome spells are learned from Spell Tomes (loot boxes; Magic Missile, Arcane Shield and Bulwark Dome are also sold by the Quartermaster). Spells level up every 10 casts (max 10): stronger each level, and a quarter cheaper from level 5.
 
 | Spell | Mana | Recharge (s) | How to get it | What it does |
 | --- | --- | --- | --- | --- |
@@ -38,6 +39,8 @@ Class spells come with your class on floor 3. Tome spells are learned from Spell
 | Clockwork Hounds | 18 | 45 | Spell Tome | Summons two hounds that fight for you for 45 seconds. |
 | Magic Missile | 4 | 2 | Spell Tome | Fires a beam of pure magic at the monster nearest your crosshair (up to 24 blocks). It never misses. |
 | Arcane Shield | 12 | 30 | Spell Tome | A bubble of force surrounds you for 5 seconds (a little longer every spell level): you take no damage at all. |
+| Bulwark Dome | 15 | 40 | Spell Tome | Raises a dome of force 5 blocks wide around where you stand for 8 seconds (longer every spell level): monsters are pushed out, their arrows and fireballs stop at the wall, and crawlers inside take less damage. |
+| Magma Walk | 10 | 30 | Spell Tome | For 10 seconds you can't burn, and every monster you pass close to (2 blocks) is set on fire and scorched. |
 
 ## Races
 
@@ -152,6 +155,16 @@ Throw with right-click. Crafted in a crafting table (or the Sapper's Table), bou
 | Fuse Stick | 3 Gunpowder, 1 Paper → 1 | Throw it and get back. After a 3-second fuse it makes a big blast (5 blocks). It can hurt you too. |
 | Chum Bomb | 1 Rotten Flesh, 1 Gunpowder, 1 Paper → 2 | Throw it. A cloud of bait: for 8 seconds every monster within 10 blocks forgets you and goes for the bait. Sharks love it. |
 
+## Magic weapons
+
+Right-click to use; each shot costs mana and the weapon recharges on its own. Found in Silver loot boxes and better, and sold by the Quartermaster. Stronger on deeper floors and with more spell power.
+
+| Weapon | Mana a shot | Recharge (s) | What it does |
+| --- | --- | --- | --- |
+| Hexbore | 3 | 1.2 | Right-click to fire a blast of 7 hex pellets in a cone (up to 12 blocks). Hits hardest up close and knocks monsters back. Costs 3 mana a shot. |
+| Ripsaw Gauntlet | 2 | 0.8 | Right-click to rip a whirling saw through every monster in front of you (up to 4 blocks). Costs 2 mana. |
+| Endless Quiver | 2 | 0.7 | Right-click to loose a glowing bolt that flies straight through every monster in a line (up to 30 blocks). Needs no arrows. Costs 2 mana. |
+
 ## Quartermaster
 
 Sells in every start and safe room. Stock grows as you go deeper. Prices are in emeralds.
@@ -180,6 +193,9 @@ Sells in every start and safe room. Stock grows as you go deeper. Prices are in 
 | Mace | Weapon | 48 | 9 |
 | Netherite Sword | Weapon | 80 | 9 |
 | Netherite Spear | Weapon | 80 | 9 |
+| Endless Quiver | Magic weapon | 40 | 2 |
+| Hexbore | Magic weapon | 60 | 3 |
+| Ripsaw Gauntlet | Magic weapon | 55 | 4 |
 | Leather Cap | Armour | 2 | 1 |
 | Leather Boots | Armour | 2 | 1 |
 | Leather Tunic | Armour | 3 | 1 |
@@ -234,6 +250,7 @@ Sells in every start and safe room. Stock grows as you go deeper. Prices are in 
 | Fuse Stick | Bomb | 12 | 7 |
 | Spell Tome: Magic Missile | Spell tome | 20 | 1 |
 | Spell Tome: Arcane Shield | Spell tome | 35 | 1 |
+| Spell Tome: Bulwark Dome | Spell tome | 45 | 1 |
 | Locker Deed (9 slots) | Personal space | 15 | 1 |
 | Bedroll | Personal space | 20 | 1 |
 | Kitchen | Personal space | 20 | 1 |
@@ -311,24 +328,24 @@ Every floor has its own theme and guardian. Kill the guardian, then stand on the
 
 | Floor | Theme | Rooms | Time to collapse | Guardian | Normal monsters |
 | --- | --- | --- | --- | --- | --- |
-| 1 | The Training Tunnels | 16 (4×4) | 39 min | Grubwick the Unwashed (Zombie) | Zombie, Spider, Skeleton |
-| 2 | The Lower Tunnels | 16 (4×4) | 39 min | Old Brinegut (Drowned) | Zombie, Skeleton, Spider, Cave Spider, Drowned |
-| 3 | The Red Sun City | 25 (5×5) | 52 min | The Ringmaster (Illusioner) | Pillager, Vindicator, Zombie Villager, Witch, Zombie |
-| 4 | The Rail Yards | 25 (5×5) | 52 min | The Stationmaster (Vindicator) | Husk, Pillager, Skeleton, Zombie, Vindicator |
-| 5 | The Four Quarters | 36 (6×6) | 1 h 9 min | Lusca, the Brood Mother (Elder Guardian) | Drowned, Husk, Stray, Bogged, Blaze, Sea Quarter: Drowned Deckhand, Concierge Shark, Spite Puffer, Sentinel Gun |
-| 6 | The Hunting Grounds | 36 (6×6) | 1 h 9 min | Big Tina (Ravager) | Raptor (giant chicken), Pillager, Spider, roaming Hunters after 5 minutes |
-| 7 | The Glass Maze | 49 (7×7) | 1 h 28 min | The Glass Witch (Witch) | Witch, Evoker, Zombie, Skeleton, Spider |
-| 8 | The Haunted Replica | 49 (7×7) | 1 h 28 min | The Collector (Evoker) | Stray, Zombie, Skeleton, Husk, Witch |
-| 9 | The War Funnel | 64 (8×8) | 1 h 51 min | The Warlord (Vindicator) | Piglin Brute, Vindicator, Pillager, Wither Skeleton |
-| 10 | The Speedway | 64 (8×8) | 1 h 51 min | The Derby Champion (Ravager) | Pillager, Vindicator, Husk, Ravager |
-| 11 | The Parade Grounds | 81 (9×9) | 2 h 16 min | The Parade Beast (Zoglin) | Witch, Vindicator, Slime, Pillager, Zombie |
-| 12 | The Proving Halls | 81 (9×9) | 2 h 16 min | The Bored God (Blaze) | Evoker, Vindicator, Blaze, Wither Skeleton |
-| 13 | The Drowned Archive | 100 (10×10) | 2 h 45 min | The Head Archivist (Evoker) | Drowned, Vindicator, Witch, Skeleton, Evoker |
-| 14 | The Frost Vault | 100 (10×10) | 2 h 45 min | The Pale Warden (Stray) | Stray, Polar Bear, Zombie Villager, Skeleton, Witch |
-| 15 | The Echoing Deep | 121 (11×11) | 3 h 16 min | The Howling Hush (Breeze) | Wither Skeleton, Breeze, Vindicator, Cave Spider, Stray, Evoker |
-| 16 | The Furnace | 121 (11×11) | 3 h 16 min | The Cinder Baron (Wither Skeleton) | Wither Skeleton, Blaze, Piglin Brute, Magma Cube, Husk |
-| 17 | The Gilded Court | 144 (12×12) | 3 h 51 min | Duchess Gorehoof (Zoglin) | Piglin Brute, Zoglin, Wither Skeleton, Blaze, Vindicator |
-| 18 | The Hollow | 144 (12×12) | 3 h 51 min | The Hollow King (Ravager) | Wither Skeleton, Vindicator, Stray, Breeze, Piglin Brute, Witch |
+| 1 | The Training Tunnels | 121 (11×11) | 55 min | Grubwick the Unwashed (Zombie) | Zombie, Spider, Skeleton |
+| 2 | The Lower Tunnels | 121 (11×11) | 55 min | Old Brinegut (Drowned) | Zombie, Skeleton, Spider, Cave Spider, Drowned |
+| 3 | The Red Sun City | 144 (12×12) | 1 h 3 min | The Ringmaster (Illusioner) | Pillager, Vindicator, Zombie Villager, Witch, Zombie |
+| 4 | The Rail Yards | 169 (13×13) | 1 h 11 min | The Stationmaster (Vindicator) | Husk, Pillager, Skeleton, Zombie, Vindicator |
+| 5 | The Four Quarters | 196 (14×14) | 1 h 20 min | Lusca, the Brood Mother (Elder Guardian) | Drowned, Husk, Stray, Bogged, Blaze, Sea Quarter: Drowned Deckhand, Concierge Shark, Spite Puffer, Sentinel Gun |
+| 6 | The Hunting Grounds | 225 (15×15) | 1 h 30 min | Big Tina (Ravager) | Raptor (giant chicken), Pillager, Spider, roaming Hunters after 5 minutes |
+| 7 | The Glass Maze | 256 (16×16) | 1 h 40 min | The Glass Witch (Witch) | Witch, Evoker, Zombie, Skeleton, Spider |
+| 8 | The Haunted Replica | 289 (17×17) | 1 h 51 min | The Collector (Evoker) | Stray, Zombie, Skeleton, Husk, Witch |
+| 9 | The War Funnel | 324 (18×18) | 2 h 3 min | The Warlord (Vindicator) | Piglin Brute, Vindicator, Pillager, Wither Skeleton |
+| 10 | The Speedway | 324 (18×18) | 2 h 3 min | The Derby Champion (Ravager) | Pillager, Vindicator, Husk, Ravager |
+| 11 | The Parade Grounds | 361 (19×19) | 2 h 15 min | The Parade Beast (Zoglin) | Witch, Vindicator, Slime, Pillager, Zombie |
+| 12 | The Proving Halls | 400 (20×20) | 2 h 28 min | The Bored God (Blaze) | Evoker, Vindicator, Blaze, Wither Skeleton |
+| 13 | The Drowned Archive | 441 (21×21) | 2 h 42 min | The Head Archivist (Evoker) | Drowned, Vindicator, Witch, Skeleton, Evoker |
+| 14 | The Frost Vault | 484 (22×22) | 2 h 56 min | The Pale Warden (Stray) | Stray, Polar Bear, Zombie Villager, Skeleton, Witch |
+| 15 | The Echoing Deep | 529 (23×23) | 3 h 11 min | The Howling Hush (Breeze) | Wither Skeleton, Breeze, Vindicator, Cave Spider, Stray, Evoker |
+| 16 | The Furnace | 576 (24×24) | 3 h 27 min | The Cinder Baron (Wither Skeleton) | Wither Skeleton, Blaze, Piglin Brute, Magma Cube, Husk |
+| 17 | The Gilded Court | 625 (25×25) | 3 h 43 min | Duchess Gorehoof (Zoglin) | Piglin Brute, Zoglin, Wither Skeleton, Blaze, Vindicator |
+| 18 | The Hollow | 676 (26×26) | 4 h 0 min | The Hollow King (Ravager) | Wither Skeleton, Vindicator, Stray, Breeze, Piglin Brute, Witch |
 
 ## Custom monsters
 
