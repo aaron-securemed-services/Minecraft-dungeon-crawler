@@ -2,6 +2,6 @@
   "required": true,
   "package": "dungeoncrawl.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["OrganizeClickMixin"],
+  "mixins": ["LookResponseMixin", "OrganizeClickMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -1,0 +1,18 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_bomb": "FIRE_JUG"
+  },
+  "on_true": {
+   "type": "minecraft:model",
+   "model": "dungeoncrawl:item/fire_jug"
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/honey_bottle"
+  }
+ }
+}

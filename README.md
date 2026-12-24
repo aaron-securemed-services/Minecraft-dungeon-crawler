@@ -15,6 +15,10 @@ Overseer comments on your performance.
 
 ## What's in it
 
+- **New: our own look.** The magic weapons, bombs and loot boxes have their own 3D models, and the
+  weapons and boxes their own sounds. Friends don't install anything: the game asks them once when
+  they join, and downloads a small resource pack. It's optional; whoever says no sees normal items.
+- **New: brighter floors.** Rooms and corridors are lit at walking height, so you can see where you're going.
 - **New in 0.12.0: huge floors, and magic weapons.** Floors are about five times wider, with
   31-block rooms, 14-block ceilings and wide halls, and every one of the 18 floors is its own
   world: caverns, an open-sky city, rail yards, a glass maze over the void, army camps, race
@@ -270,9 +274,13 @@ explains what it would take, and the always-on alternatives with prices.
 
 #### Do friends need the mod installed?
 
-The mod runs on the host's side and only uses normal Minecraft blocks, items and monsters, so in
-theory friends could join without installing it. That hasn't been tested, so installing it on
-every computer is the safe choice.
+No. The mod runs on the host's side and only uses normal Minecraft blocks, items and monsters, so
+friends can join with plain Minecraft 26.3. When they join, the game asks whether to download the
+**custom look** (3D weapons, bombs, loot boxes and sounds, about 300 KB from this GitHub page):
+click **Yes**. Anyone who clicks **No** can still play and sees normal Minecraft items instead.
+
+Changed your mind? Type `/crawl look`. If nothing pops up, go to **Multiplayer**, select the
+server, click **Edit**, set **Server Resource Packs** to **Prompt**, and join again.
 
 ### Something went wrong?
 
@@ -307,6 +315,7 @@ the full player guide.
 | `/crawl journal` | Gives you your Crawler's Journal |
 | `/crawl companion [add/skin/remove]` | Lists, adds, dresses or removes your companions |
 | `/crawl monsters` | Lists every custom monster the dungeon knows |
+| `/crawl look` | Offers the custom look (3D weapons, bombs, loot boxes and sounds) again, if you said no when you joined |
 | `/crawl version` | Shows which version of the mod is running |
 | `/crawl status` | Shows every run in progress (and saved runs waiting to continue) |
 | `/crawl box <tier>` | Operators only: gives a loot box |
@@ -346,6 +355,14 @@ client with `DUNGEONCRAWL_DEMO=1` and `--quickPlaySingleplayer <world>`: the fir
 walked through the side panel, both traders, the locker, the alchemy menu, monster health bars, the
 race and class menu and the stats sheet, and the log prints `DEMO SHOT <name>` whenever a scene is
 ready to capture. On a headless Linux machine this works under Xvfb with Mesa's software drivers.
+
+The custom look (models, textures, sounds) is drawn by a script, `tools/make_look.py`. After changing
+it, run `python3 tools/make_look.py <minecraft-client.jar>` (needs `numpy`, `Pillow` and `ffmpeg`; Loom
+keeps the jar at `~/.gradle/caches/fabric-loom/26.3/minecraft-client.jar`). It rewrites the assets, the
+resource pack in `downloads/look/` and its checksum. Servers point players at the pack on the `main`
+branch, so **raise `LOOK_VERSION` in the script for every change after a release, and never edit or
+delete a pack that's already there**. `DUNGEONCRAWL_DEMO=look` tours the look, and `DUNGEONCRAWL_LOOK_URL`
+points a test server at a pack that isn't online yet.
 
 The cheat sheet is generated from the mod's data. After changing spells, recipes, the shop or
 monsters, regenerate it: start a server with `DUNGEONCRAWL_CHEATSHEET=1`

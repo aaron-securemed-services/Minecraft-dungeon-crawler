@@ -76,7 +76,6 @@ public final class Loot {
                 .withStyle(s -> s.withItalic(false).withBold(true)).withColor(tier.color));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Right-click to open.").withStyle(s -> s.withItalic(false).withColor(ChatFormatting.GRAY)))));
-        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         stack.set(DataComponents.MAX_STACK_SIZE, 16);
         CompoundTag tag = new CompoundTag();
         tag.putString(BOX_TAG, tier.name());
@@ -122,8 +121,8 @@ public final class Loot {
         }
         player.sendSystemMessage(Component.literal("  (Hover over an item in your inventory to read what it does again.)")
                 .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-        Announcer.sound(player, SoundEvents.CHEST_OPEN, 1.2f);
-        Announcer.sound(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f);
+        Look.sound(player, tier.ordinal() >= Tier.GOLD.ordinal() ? Look.BOX_RARE : Look.BOX, 0.8f, 1f,
+                new Look.Plain(SoundEvents.CHEST_OPEN, 0.8f, 1.2f), new Look.Plain(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 0.8f));
 
         Store.PlayerData data = Store.get(player.getUUID());
         data.boxesOpened++;

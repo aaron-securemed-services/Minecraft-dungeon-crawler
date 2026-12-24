@@ -87,6 +87,10 @@ final class Demo {
             roomsTour();
             return;
         }
+        if ("look".equals(System.getenv("DUNGEONCRAWL_DEMO"))) {
+            lookTour();
+            return;
+        }
         if ("wild".equals(System.getenv("DUNGEONCRAWL_DEMO"))) {
             wildTour();
             return;
@@ -340,6 +344,53 @@ final class Demo {
             });
         }
         step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
+    }
+
+    /** The custom look: loot boxes and bombs lined up, then each magic weapon in hand, from behind the eyes and from outside. */
+    private static void lookTour() {
+        step(100, () -> {
+            p().getInventory().clearContent();
+            for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) if (slot != net.minecraft.world.entity.EquipmentSlot.MAINHAND) p().setItemSlot(slot, ItemStack.EMPTY);
+            int i = 0;
+            for (Loot.Tier t : Loot.Tier.values()) show(Loot.box(t), i++, 0);
+            i = 0;
+            for (Bombs.Bomb b : Bombs.Bomb.values()) show(Bombs.item(b, 1), i++, 1);
+            BlockPos m = floor().start.min;
+            look(new Vec3(m.getX() + 9.5, m.getY() + 1, m.getZ() + 6.3), 180f, 6f);
+        });
+        shot("look_lineup");
+        step(5, () -> {
+            for (Arsenal.Weapon w : Arsenal.Weapon.values()) p().getInventory().setItem(w.ordinal(), Arsenal.item(w));
+            for (int b = 0; b < 3; b++) p().getInventory().setItem(3 + b, Bombs.item(Bombs.Bomb.values()[b], 1));
+            for (int t = 0; t < 3; t++) p().getInventory().setItem(6 + t, Loot.box(Loot.Tier.values()[t * 2 + 1]));
+            p().setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        });
+        for (Arsenal.Weapon w : Arsenal.Weapon.values()) {
+            String name = "look_" + w.name().toLowerCase();
+            step(5, () -> {
+                BlockPos c = floor().start.center();
+                look(new Vec3(c.getX() + 6.5, c.getY(), c.getZ() + 0.5), -60f, 4f);
+                p().getInventory().setSelectedSlot(w.ordinal());
+                p().connection.send(new net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket(w.ordinal()));
+            });
+            shot(name + "_hand");
+            step(1, () -> p().getCooldowns().addCooldown(p().getMainHandItem(), 160));
+            step(30, () -> DungeonCrawl.LOG.info("DEMO SHOT {}", name + "_recharging"));
+            step(100, () -> {});
+            step(5, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
+            step(2, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
+            shot(name + "_front");
+            step(5, () -> DungeonCrawl.LOG.info("DEMO KEY F5"));
+        }
+        step(20, () -> DungeonCrawl.LOG.info("DEMO DONE"));
+    }
+
+    private static void show(ItemStack stack, int column, int row) {
+        BlockPos m = floor().start.min;
+        var frame = new net.minecraft.world.entity.decoration.GlowItemFrame(p().level(), m.offset(7 + column, 3 - row, 1), net.minecraft.core.Direction.SOUTH);
+        frame.setItem(stack, false);
+        frame.setInvisible(true);
+        p().level().addFreshEntity(frame);
     }
 
     /** Screenshots of 0.10.0: the stat window, floor 5's Sea Quarter and floor 6's Hunting Grounds. */

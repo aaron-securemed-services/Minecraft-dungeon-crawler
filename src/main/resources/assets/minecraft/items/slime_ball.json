@@ -1,0 +1,18 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_bomb": "STICKY"
+  },
+  "on_true": {
+   "type": "minecraft:model",
+   "model": "dungeoncrawl:item/sticky_lobber"
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/slime_ball"
+  }
+ }
+}

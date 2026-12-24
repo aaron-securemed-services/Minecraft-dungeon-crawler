@@ -30,6 +30,7 @@ first.
 | `/crawl journal` | Get your Crawler's Journal: your progress level by level and floor by floor |
 | `/crawl companion` | Add, dress and remove companions who fight beside you |
 | `/crawl monsters` | List every kind of monster the dungeon knows |
+| `/crawl look` | Offer the custom look (3D weapons, bombs, loot boxes and sounds) again |
 | `/crawl version` | Show which version of the mod is running |
 | `/crawl status` | See every crawl in progress: who's in it, which floor, lives left, race and class |
 | `/crawl timer` | See how long each floor lasts before it collapses (operators: `/crawl timer <percent>` to change it) |
@@ -436,6 +437,9 @@ Quartermaster sells them.
 | **Hexbore** | 3 | 1.2 s | A magic shotgun: 7 hex pellets in a cone, up to 12 blocks. Hits hardest up close and knocks monsters back | 60, from floor 3 |
 | **Ripsaw Gauntlet** | 2 | 0.8 s | A whirling saw hits every monster within 4 blocks in front of you | 55, from floor 4 |
 | **Endless Quiver** | 2 | 0.7 s | A glowing bolt flies straight through every monster in a line, up to 30 blocks | 40, from floor 2 |
+
+With the custom look on, you can see when a weapon is ready: the Hexbore's crystal goes dark, the
+Ripsaw's blade blurs and the Endless Quiver's bolt disappears until it has recharged.
 
 ## Monsters: elites, district bosses and guardians
 

@@ -1,0 +1,31 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_weapon": "RIPSAW"
+  },
+  "on_true": {
+   "type": "minecraft:range_dispatch",
+   "property": "minecraft:cooldown",
+   "fallback": {
+    "type": "minecraft:model",
+    "model": "dungeoncrawl:item/ripsaw"
+   },
+   "entries": [
+    {
+     "threshold": 0.02,
+     "model": {
+      "type": "minecraft:model",
+      "model": "dungeoncrawl:item/ripsaw_cooling"
+     }
+    }
+   ]
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/netherite_axe"
+  }
+ }
+}
