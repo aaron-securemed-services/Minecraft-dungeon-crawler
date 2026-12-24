@@ -543,6 +543,24 @@ public final class Floor {
         } finally {
             styling = 0;
         }
+        // The ceiling is too high up for its lamps to reach the floor, so unseen lights hang above head height.
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = 4; x < ROOM; x += 6) {
+            for (int z = 4; z < ROOM; z += 6) hiddenLight(pos.set(room.min.getX() + x, BASE_Y + HIDDEN_LIGHT_Y, room.min.getZ() + z));
+        }
+    }
+
+    private static final int HIDDEN_LIGHT_Y = 5;
+
+    /** An invisible light at full strength, if nothing else stands there. */
+    private void hiddenLight(BlockPos pos) {
+        if (level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.LIGHT.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /** Nothing in the way here: air, or one of the invisible lights hanging in it. */
+    static boolean isOpen(net.minecraft.world.level.Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.isAir() || state.is(Blocks.LIGHT);
     }
 
     private void buildRoomShell(Room room) {
@@ -1211,6 +1229,12 @@ public final class Floor {
                 for (int y = BASE_Y + 1; y < top; y++) set(pos, wx, y, wz, side ? wall() : air);
             }
         }
+        for (int a = ROOM + 1; a < CELL; a += 6) {
+            for (int w = -6; w <= 6; w += 6) {
+                if (Math.abs(w) >= half) continue;
+                hiddenLight(pos.set(min.getX() + (eastward ? a : MID + w), BASE_Y + HIDDEN_LIGHT_Y, min.getZ() + (eastward ? MID + w : a)));
+            }
+        }
         if (theme.openSky()) return;
         // Torches of the theme's light along the arch so the gap isn't a dark band.
         BlockState light = theme.light.defaultBlockState();
@@ -1268,6 +1292,9 @@ public final class Floor {
                     set(pos, wx, BASE_Y + 1, wz, Blocks.RAIL.defaultBlockState());
                 }
             }
+        }
+        for (int a = ROOM + 1; a < CELL; a += 5) {
+            hiddenLight(pos.set(min.getX() + (eastward ? a : MID), BASE_Y + HIDDEN_LIGHT_Y, min.getZ() + (eastward ? MID : a)));
         }
     }
 
