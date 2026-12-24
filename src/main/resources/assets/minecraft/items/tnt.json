@@ -1,0 +1,18 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_bomb": "FUSE_STICK"
+  },
+  "on_true": {
+   "type": "minecraft:model",
+   "model": "dungeoncrawl:item/fuse_stick"
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:block/tnt"
+  }
+ }
+}

@@ -236,6 +236,8 @@ public class DungeonCrawl implements ModInitializer {
         });
 
         ServerPlayerEvents.JOIN.register(DungeonCrawl::onJoin);
+        ServerPlayerEvents.JOIN.register(Look::offer);
+        ServerPlayerEvents.LEAVE.register(Look::forget);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> Companions.onEntityLoad(entity));
         ServerPlayerEvents.JOIN.register(Demo::onJoin);
 
@@ -392,6 +394,7 @@ public class DungeonCrawl implements ModInitializer {
                         .then(Commands.literal("spells").executes(DungeonCrawl::spell))
                         .then(Commands.literal("hud").executes(DungeonCrawl::hud))
                         .then(Commands.literal("version").executes(DungeonCrawl::version))
+                        .then(Commands.literal("look").executes(DungeonCrawl::look))
                         .then(Commands.literal("journal").executes(DungeonCrawl::journal))
                         .then(Commands.literal("map").executes(DungeonCrawl::map))
                         .then(Commands.literal("organize").executes(DungeonCrawl::organize))
@@ -516,6 +519,7 @@ public class DungeonCrawl implements ModInitializer {
                 {"/crawl alchemy", "brew potions (needs an Alchemy Table, in a safe room)"},
                 {"/crawl workshop <table>", "use your sapper, armorer or kitchen table (or click it in a safe room)"},
                 {"/crawl monsters", "every kind of monster the dungeon knows"},
+                {"/crawl look", "get the custom 3D weapons, bombs, loot boxes and sounds, if you said no before"},
                 {"/crawl version", "which version of the mod is running"},
                 {"/crawl journal", "get your Crawler's Journal: progress level by level"},
                 {"/crawl map", "get this floor's Crawler's Map: only the rooms you've found"},
@@ -763,6 +767,19 @@ public class DungeonCrawl implements ModInitializer {
     public static String version() {
         return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown");
+    }
+
+    /** Offers the custom look again, for someone who said no the first time. */
+    private static int look(CommandContext<CommandSourceStack> c) {
+        ServerPlayer player = c.getSource().getPlayer();
+        if (player == null) return 0;
+        if (Look.has(player)) {
+            Announcer.info(player, "You already have the custom look.");
+        } else {
+            Look.offer(player);
+            Announcer.info(player, "Offering the custom look. If nothing pops up, set Server Resource Packs to Prompt or Enabled for this server (Multiplayer, Edit) and rejoin.");
+        }
+        return 1;
     }
 
     private static int version(CommandContext<CommandSourceStack> ctx) {

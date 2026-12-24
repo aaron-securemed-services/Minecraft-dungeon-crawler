@@ -1,0 +1,28 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_bomb": "SMOKE"
+  },
+  "on_true": {
+   "type": "minecraft:model",
+   "model": "dungeoncrawl:item/smoke_curtain"
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/firework_star",
+   "tints": [
+    {
+     "type": "minecraft:constant",
+     "value": -1
+    },
+    {
+     "type": "minecraft:firework",
+     "default": -7697782
+    }
+   ]
+  }
+ }
+}

@@ -113,6 +113,12 @@ final class SelfTest {
                     }
                 }
                 check(bad == 0, "floor " + f.number + " (" + f.theme.name().toLowerCase() + ", grid " + f.grid + ", origin " + f.origin + ") every room has its atmosphere" + (bad > 0 ? ": " + bad + " wrong, e.g. " + where : ""));
+                int dim = 15;
+                for (int x = 3; x < Floor.ROOM - 3; x += 2) for (int z = 3; z < Floor.ROOM - 3; z += 2) {
+                    BlockPos at = f.start.min.offset(x, 1, z);
+                    if (f.level.getBlockState(at).isAir()) dim = Math.min(dim, f.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at));
+                }
+                check(dim >= 5, "floor " + f.number + " start room is lit everywhere at walking height: darkest spot " + dim);
             });
         }
         step(5, () -> {
@@ -135,7 +141,12 @@ final class SelfTest {
         step(80, () -> {
             seaQuarter(floor());
             step(40, () -> run().skipFloor(p()));
+            int[] waits = {0};
             step(80, () -> {
+                // The tests build a whole floor at once, and creatures only move when its light has been worked out.
+                BlockPos home = floor().start.center();
+                boolean ready = !floor().level.getChunkSource().getLightEngine().hasLightWork() && floor().level.isPositionEntityTicking(home);
+                if (!ready && waits[0]++ < 2000) throw new Retry();
                 huntingGrounds(floor());
                 step(5, () -> tp(floor().bossRoom.center().offset(3, 0, 3)));
                 int[] polls = {0};
@@ -529,7 +540,18 @@ final class SelfTest {
             for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) if (!r.isHaven() && r != f.bossRoom && out == null) out = r;
             tp(out.center().offset(3, 0, 3));
         });
-        step(20, () -> f.age = 7200 - 1);
+        int[] waits = {0};
+        step(20, () -> {
+            // Hunters only start from a room nearby that has finished loading, which takes real time, not ticks.
+            int[] at = f.cellOf(p().blockPosition());
+            boolean ready = false;
+            for (Floor.Room[] row : f.rooms) for (Floor.Room r : row) {
+                int away = Math.abs(at[0] - r.cx) + Math.abs(at[1] - r.cz);
+                if (!r.isHaven() && away >= 2 && away <= 5 && f.level.isPositionEntityTicking(r.center())) ready = true;
+            }
+            if (!ready && waits[0]++ < 2000) throw new Retry();
+            f.age = 7200 - 1;
+        });
         step(3, () -> {
             check(f.huntersSpawned == 1 && f.extras.size() == 1, "a Hunter arrived after the grace period: " + f.huntersSpawned);
             UUID hid = f.extras.keySet().iterator().next();

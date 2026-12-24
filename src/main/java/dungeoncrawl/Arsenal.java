@@ -10,7 +10,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.item.ItemStack;
@@ -138,8 +137,7 @@ public final class Arsenal {
             }
         }
         level.sendParticles(ParticleTypes.CRIT, player.getX() + flat.x * 2, player.getY() + 1, player.getZ() + flat.z * 2, 15, 1, 0.3, 1, 0.3);
-        level.playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 1f, 1.6f);
-        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.8f);
+        Look.sound(player, Look.RIPSAW, 0.9f, 1f, new Look.Plain(SoundEvents.GRINDSTONE_USE, 1f, 1.6f), new Look.Plain(SoundEvents.PLAYER_ATTACK_SWEEP, 1f, 0.8f));
         return hits;
     }
 
@@ -164,8 +162,7 @@ public final class Arsenal {
                 }
             }
         }
-        level.playSound(null, player.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1f, 1.4f);
-        level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.6f);
+        Look.sound(player, Look.QUIVER, 0.9f, 1f, new Look.Plain(SoundEvents.ARROW_SHOOT, 1f, 1.4f), new Look.Plain(SoundEvents.AMETHYST_BLOCK_CHIME, 0.8f, 1.6f));
         return hit.size();
     }
 
@@ -210,8 +207,7 @@ public final class Arsenal {
             e.getKey().push(look.x * 0.6, 0.2, look.z * 0.6);
         }
         level.sendParticles(ParticleTypes.SMOKE, eye.x + look.x, eye.y + look.y - 0.2, eye.z + look.z, 6, 0.1, 0.1, 0.1, 0.02);
-        level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f, 1.8f);
-        level.playSound(null, player.blockPosition(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.6f, 0.7f);
+        Look.sound(player, Look.HEXBORE, 1f, 1f, new Look.Plain(SoundEvents.GENERIC_EXPLODE.value(), 0.5f, 1.8f), new Look.Plain(SoundEvents.EVOKER_CAST_SPELL, 0.6f, 0.7f));
         player.push(-look.x * 0.25, 0, -look.z * 0.25);
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
         return hits;

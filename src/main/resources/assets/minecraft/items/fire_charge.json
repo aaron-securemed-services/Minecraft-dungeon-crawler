@@ -1,0 +1,18 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_bomb": "LOBBER"
+  },
+  "on_true": {
+   "type": "minecraft:model",
+   "model": "dungeoncrawl:item/lobber_bomb"
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/fire_charge"
+  }
+ }
+}

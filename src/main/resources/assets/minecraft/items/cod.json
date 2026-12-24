@@ -1,0 +1,18 @@
+{
+ "model": {
+  "type": "minecraft:condition",
+  "property": "minecraft:component",
+  "predicate": "minecraft:custom_data",
+  "value": {
+   "dungeoncrawl_bomb": "CHUM"
+  },
+  "on_true": {
+   "type": "minecraft:model",
+   "model": "dungeoncrawl:item/chum_bomb"
+  },
+  "on_false": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/cod"
+  }
+ }
+}

@@ -477,7 +477,7 @@ public final class Persona {
         Vec3 step = player.getLookAngle().scale(0.5);
         for (int i = 0; i < range * 2; i++) {
             Vec3 next = at.add(step);
-            if (!level.getBlockState(net.minecraft.core.BlockPos.containing(next)).isAir()) break;
+            if (!Floor.isOpen(level, net.minecraft.core.BlockPos.containing(next))) break;
             at = next;
         }
         return at;
@@ -759,7 +759,7 @@ public final class Persona {
                 List<Mob> near = monstersNear(player, 17);
                 for (int i = 0; i < 32 && hit == null; i++) {
                     at = at.add(step);
-                    if (!level.getBlockState(net.minecraft.core.BlockPos.containing(at)).isAir()) break;
+                    if (!Floor.isOpen(level, net.minecraft.core.BlockPos.containing(at))) break;
                     level.sendParticles(ParticleTypes.WITCH, at.x, at.y, at.z, 1, 0, 0, 0, 0);
                     for (Mob m : near) {
                         if (m.getBoundingBox().inflate(0.4).contains(at)) {
@@ -855,7 +855,7 @@ public final class Persona {
                     Vec3 step = player.getLookAngle().scale(0.5);
                     for (int i = 0; i < 48; i++) {
                         Vec3 n = to.add(step);
-                        if (!level.getBlockState(net.minecraft.core.BlockPos.containing(n)).isAir()) break;
+                        if (!Floor.isOpen(level, net.minecraft.core.BlockPos.containing(n))) break;
                         to = n;
                     }
                 }

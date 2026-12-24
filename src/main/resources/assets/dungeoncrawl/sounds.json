@@ -1,0 +1,32 @@
+{
+ "weapon.hexbore_fire": {
+  "sounds": [
+   "dungeoncrawl:weapon/hexbore_fire"
+  ],
+  "subtitle": "dungeoncrawl.subtitle.weapon.hexbore_fire"
+ },
+ "weapon.ripsaw": {
+  "sounds": [
+   "dungeoncrawl:weapon/ripsaw"
+  ],
+  "subtitle": "dungeoncrawl.subtitle.weapon.ripsaw"
+ },
+ "weapon.quiver_loose": {
+  "sounds": [
+   "dungeoncrawl:weapon/quiver_loose"
+  ],
+  "subtitle": "dungeoncrawl.subtitle.weapon.quiver_loose"
+ },
+ "box.open": {
+  "sounds": [
+   "dungeoncrawl:box/open"
+  ],
+  "subtitle": "dungeoncrawl.subtitle.box.open"
+ },
+ "box.open_rare": {
+  "sounds": [
+   "dungeoncrawl:box/open_rare"
+  ],
+  "subtitle": "dungeoncrawl.subtitle.box.open_rare"
+ }
+}
